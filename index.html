@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>급식 확인</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #e8ecf2;
+  font-family: 'Noto Sans KR', '맑은 고딕', 'Malgun Gothic', sans-serif;
+  color: #202b3a;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+button, input, select { font-family: inherit; }
+.app-header {
+  background: #1a3a6b;
+  border-bottom: 3px solid #c9a227;
+  padding: 14px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.app-header h1 { font-size: 18px; font-weight: 900; color: #fff; display: flex; align-items: center; gap: 8px; }
+.app-version { font-size: 11px; color: #ffd54a; font-weight: 700; }
+.header-info { color: #c9d6ea; font-size: 12.5px; font-weight: 500; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.header-info a { color: #ffd54a; cursor: pointer; text-decoration: underline; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #8899aa; margin-right: 4px; vertical-align: 0; }
+.dot.ok { background: #34d399; }
+.dot.bad { background: #f87171; }
+
+.hidden { display: none !important; }
+.btn {
+  background: #f4f6f9; border: 1px solid #c8d0dc; border-radius: 6px; color: #2a3a4a;
+  font-size: 13.5px; font-weight: 700; padding: 8px 14px; cursor: pointer;
+}
+.btn:hover { border-color: #1a3a6b; color: #1a3a6b; }
+.btn.primary { background: #1a3a6b; border-color: #1a3a6b; color: #fff; }
+.btn.primary:hover { background: #24508f; color: #fff; }
+.btn.big { font-size: 16px; padding: 12px 20px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.small { font-size: 12px; padding: 4px 9px; }
+
+/* 시작 화면 */
+.home { max-width: 760px; margin: 40px auto; padding: 0 16px; }
+.home h2 { font-size: 20px; font-weight: 900; color: #1a3a6b; margin-bottom: 6px; }
+.home p.lead { color: #4a5a6a; font-size: 14px; margin-bottom: 22px; }
+.mode-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.mode-card {
+  background: #fff; border: 2px solid #dde3ec; border-radius: 12px; padding: 22px; cursor: pointer;
+  text-align: left; display: flex; flex-direction: column; gap: 6px;
+}
+.mode-card:hover { border-color: #1a3a6b; }
+.mode-card .ico { font-size: 34px; }
+.mode-card b { font-size: 17px; color: #1a3a6b; }
+.mode-card span { font-size: 13px; color: #5a6a7a; }
+.home-room { margin-top: 22px; background: #fff; border: 1px solid #dde3ec; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12px; color: #5a6a7a; font-weight: 700; }
+.field input[type=text], .field select {
+  border: 1px solid #c8d0dc; border-radius: 6px; padding: 7px 9px; font-size: 14px; background: #fff; width: 100%;
+}
+.field .hint { font-size: 11.5px; color: #7a8a9a; }
+@media (max-width: 640px) { .mode-cards { grid-template-columns: 1fr; } }
+
+/* 촬영 기기 */
+.cam-shell { display: flex; align-items: flex-start; gap: 0; }
+.cam-main { flex: 1; min-width: 0; padding: 16px; }
+.cam-side { width: 340px; flex: 0 0 340px; background: #fff; border-left: 1px solid #dde3ec; padding: 16px; min-height: calc(100vh - 62px); }
+@media (max-width: 900px) {
+  .cam-shell { flex-direction: column; }
+  .cam-side { width: 100%; flex: none; min-height: 0; border-left: none; border-top: 1px solid #dde3ec; }
+}
+.stage { position: relative; background: #111; border-radius: 10px; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; }
+.stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.stage .ghost { opacity: .35; pointer-events: none; }
+#setupCanvas { touch-action: none; cursor: crosshair; }
+.stage .result-layer { pointer-events: none; }
+.stage .msg {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  color: #fff; background: rgba(0,0,0,.6); padding: 14px 18px; border-radius: 10px; font-size: 15px; text-align: center; max-width: 86%;
+}
+.stage-bar { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.stage-bar .grow { flex: 1; }
+.verdict-mini { font-size: 22px; font-weight: 900; padding: 2px 14px; border-radius: 8px; }
+.verdict-mini.P { background: #d1fae5; color: #047857; }
+.verdict-mini.F { background: #fee2e2; color: #c43c3c; }
+.verdict-mini.R { background: #e2e8f0; color: #334155; }
+
+.step { border-bottom: 1px solid #eef1f5; padding: 12px 0; }
+.step:first-child { padding-top: 0; }
+.step:last-child { border-bottom: none; }
+.step-title { font-size: 13.5px; font-weight: 900; color: #1a3a6b; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+.step-title .ok { color: #059669; font-size: 12px; }
+.step-title .todo { color: #b45309; font-size: 12px; }
+.step p { font-size: 12.5px; color: #5a6a7a; margin-bottom: 8px; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.dish-list { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.dish-item { display: flex; gap: 6px; align-items: center; font-size: 12.5px; }
+.dish-item .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.dish-item input { flex: 1; min-width: 0; border: 1px solid #c8d0dc; border-radius: 5px; padding: 4px 7px; font-size: 13px; }
+.dish-item .amt { color: #7a8a9a; font-size: 11.5px; width: 52px; text-align: right; }
+.range-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.range-row input { flex: 1; }
+.range-row b { width: 46px; text-align: right; color: #1a3a6b; }
+.warn { background: #fff7e6; border: 1px solid #f5d38a; color: #7a4b00; border-radius: 6px; padding: 8px 10px; font-size: 12.5px; margin-bottom: 10px; }
+.switch { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.counts { font-size: 13px; color: #4a5a6a; }
+
+/* 결과 화면 */
+.disp { min-height: calc(100vh - 62px); display: flex; flex-direction: column; }
+.disp-main { position: relative; overflow: hidden; flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; transition: background .25s; }
+/* 결과 화면 모양(선생님 2026-12-09 「ㄴ 흰 바탕+테두리」, 띠 문구 없음, F 「살짝 연한 빨강」 #e45454): 흰 바탕 + 굵은 색 테두리 + 위쪽 띠 */
+.disp-main.P, .disp-main.F, .disp-main.R { background: #fff; box-shadow: inset 0 0 0 min(2.6vh, 22px) var(--vc); padding-top: calc(min(9vh, 72px) + 14px); }
+.disp-main.P { --vc: #059669; } .disp-main.F { --vc: #e45454; } .disp-main.R { --vc: #64748b; }
+.disp-band { display: none; position: absolute; top: 0; left: 0; right: 0; height: min(9vh, 72px); background: var(--vc); color: #fff;
+  font-weight: 900; font-size: min(5.4vh, 4.6vw); align-items: center; justify-content: center; letter-spacing: .04em; }
+.disp-main.P .disp-band, .disp-main.F .disp-band, .disp-main.R .disp-band { display: flex; }
+.disp-main.P .disp-card, .disp-main.F .disp-card, .disp-main.R .disp-card { color: #334155; }
+.disp-main.P .disp-label, .disp-main.F .disp-label, .disp-main.R .disp-label { color: var(--vc); }
+.disp-main.idle { background: #fff; }
+.disp-card { text-align: center; color: #fff; }
+.disp-main.idle .disp-card { color: #5a6a7a; }
+.disp-verdict { font-size: min(26vh, 30vw); font-weight: 900; line-height: 1.1; }
+.disp-label { font-size: min(9vh, 6.5vw); font-weight: 900; margin-top: 8px; line-height: 1.25; word-break: keep-all; }
+.disp-sub { font-size: min(6.5vh, 4.8vw); font-weight: 700; margin-top: 6px; line-height: 1.3; word-break: keep-all; }
+.disp-dishes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.disp-dish { background: #f1f5f9; color: #475569; border-radius: 10px; padding: 6px 14px; font-size: min(3.4vh, 4vw); font-weight: 700; }
+.disp-dish.over { background: var(--vc, #e45454); color: #fff; font-size: min(5.6vh, 5.2vw); font-weight: 900; padding: 8px 24px; border-radius: 14px; }   /* 남긴 칸: 크고 굵게(선생님 2026-12-09) */
+.disp-dishes { align-items: center; }
+.disp-time { margin-top: 12px; font-size: 14px; opacity: .85; }
+.disp-main.dim .disp-sub, .disp-main.dim .disp-dish:not(.over), .disp-main.dim .disp-time { opacity: .7; transition: opacity .8s; }   /* 2초 뒤: 첫 줄·그림 색은 그대로, 아래 글만 살짝 흐리게 */
+/* 결과 효과(부드럽게, 선생님 2026-12-09): 약 2초만 움직이고 멈춘다. 번쩍임 없음 */
+#dispFx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.disp-verdict { display: inline-block; }
+.disp-main.fx.P .disp-verdict { animation: dfx_pop .7s cubic-bezier(.2,1.6,.4,1) both, dfx_bob 1.6s ease-in-out .7s 2; }
+.disp-main.fx.P .disp-label, .disp-main.fx.P .disp-sub, .disp-main.fx.P .disp-dishes { animation: dfx_rise .5s ease-out both; }
+.disp-main.fx.P .disp-sub { animation-delay: .1s; } .disp-main.fx.P .disp-dishes { animation-delay: .2s; }
+.disp-main.fx.F .disp-verdict { animation: dfx_pop .5s ease-out both, dfx_wobble .9s ease-in-out .5s 2; }
+.disp-main.fx.F .disp-label { animation: dfx_shake .5s ease-in-out .1s both; }
+.disp-main.fx.F .disp-dish.over { animation: dfx_blink .8s ease-in-out .3s 3; }
+.disp-main.fx.R .disp-verdict { animation: dfx_pop .5s ease-out both; }
+@keyframes dfx_pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+@keyframes dfx_bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6%) scale(1.06); } }
+@keyframes dfx_rise { 0% { transform: translateY(30px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes dfx_wobble { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+@keyframes dfx_shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-14px); } 40%,80% { transform: translateX(14px); } }
+@keyframes dfx_blink { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); box-shadow: 0 0 0 6px rgba(228,84,84,.25); } }
+@media (prefers-reduced-motion: reduce) { .disp-main.fx * { animation: none !important; } }
+.disp-foot { background: #fff; border-top: 1px solid #dde3ec; padding: 10px 18px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+.disp-foot .grow { flex: 1; }
+.recent { display: flex; gap: 5px; flex-wrap: wrap; }
+.recent span { width: 26px; height: 26px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; color: #fff; }
+.recent span.P { background: #059669; }
+.recent span.F { background: #e45454; }
+.start-cover { position: fixed; inset: 0; background: rgba(15, 30, 55, .82); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.start-cover .box { background: #fff; border-radius: 14px; padding: 26px 30px; text-align: center; max-width: 420px; }
+.start-cover .box p { font-size: 13.5px; color: #4a5a6a; margin: 8px 0 16px; }
+</style>
+<!-- UI-DIALOG:START (shared/ui-dialog.html 에서 자동 삽입, 직접 수정 금지) -->
+<style>
+/* 메시지 창 — 선생님 2026-12-09 「메시지 창이 뜨는 경우 … 세련된 이미지로 … 주소도 지우고 설명만 나와서 선택하거나 입력하는 걸로」·「다른 메시지 창도 같은 형식으로」 */
+.ui-dlg-back { position: fixed; inset: 0; z-index: 2147483000; background: rgba(15, 23, 42, .45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; animation: uiDlgFade .14s ease-out; font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
+.ui-dlg { width: min(460px, 100%); max-height: calc(100vh - 40px); overflow: auto; box-sizing: border-box; background: #fff; border-radius: 14px; box-shadow: 0 24px 60px rgba(15, 23, 42, .28), 0 2px 8px rgba(15, 23, 42, .12); padding: 20px 22px 16px; animation: uiDlgPop .16s ease-out; font-size: 13.5px; color: #1f2937; text-align: left; }
+.ui-dlg-head { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 15.5px; color: #1a3a6b; }
+.ui-dlg-head b { font-weight: 700; }
+.ui-dlg-ic { width: 28px; height: 28px; border-radius: 50%; background: #e8eef8; color: #1a3a6b; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex: none; }
+.ui-dlg.danger .ui-dlg-head { color: #b91c1c; } .ui-dlg.danger .ui-dlg-ic { background: #fee2e2; color: #dc2626; }
+.ui-dlg-msg { white-space: pre-wrap; line-height: 1.6; color: #374151; font-weight: 400; font-size: 13.5px; word-break: keep-all; overflow-wrap: anywhere; margin: 0; }
+.ui-dlg-in { display: block; width: 100%; box-sizing: border-box; margin: 14px 0 0; padding: 9px 12px; font: inherit; font-size: 14px; color: #111827; background: #fff; border: 1.5px solid #cbd5e1; border-radius: 9px; outline: none; }
+.ui-dlg input.ui-dlg-in { height: auto !important; padding: 9px 12px !important; font-size: 14px !important; border: 1.5px solid #cbd5e1 !important; border-radius: 9px !important; width: 100% !important; margin: 14px 0 0 !important; }
+.ui-dlg input.ui-dlg-in:focus { border-color: #1a3a6b !important; } .ui-dlg.danger input.ui-dlg-in:focus { border-color: #dc2626 !important; }
+.ui-dlg-in:focus { border-color: #1a3a6b; box-shadow: 0 0 0 3px rgba(26, 58, 107, .15); }
+.ui-dlg.danger .ui-dlg-in:focus { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
+.ui-dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin: 18px 0 0; }
+.ui-dlg-btns button { min-width: 76px; width: auto; margin: 0; padding: 8px 16px; border-radius: 9px; font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.4; cursor: pointer; border: 1px solid transparent; box-shadow: none; }
+.ui-dlg-ok { background: #1a3a6b; color: #fff; } .ui-dlg-ok:hover { background: #244b85; }
+.ui-dlg.danger .ui-dlg-ok { background: #dc2626; } .ui-dlg.danger .ui-dlg-ok:hover { background: #b91c1c; }
+.ui-dlg-ok:disabled { background: #cbd5e1 !important; cursor: default; }
+.ui-dlg-btns button:focus { outline: none; } .ui-dlg-btns button:focus-visible, .ui-dlg-btns button:focus { box-shadow: 0 0 0 3px rgba(26, 58, 107, .18); } .ui-dlg.danger .ui-dlg-btns button:focus { box-shadow: 0 0 0 3px rgba(220, 38, 38, .16); }
+.ui-dlg-no { background: #fff; color: #374151; border-color: #d1d5db !important; } .ui-dlg-no:hover { background: #f3f4f6; }
+@keyframes uiDlgFade { from { opacity: 0; } } @keyframes uiDlgPop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media print { .ui-dlg-back { display: none !important; } }
+</style>
+<script>
+// 브라우저 alert·confirm·prompt(위에 「…googleusercontent.com에 삽입된 페이지 내용」 주소가 붙음) 대신 화면 안의 창. 모두 Promise:
+//   uiAlert(글) · uiConfirm(글) → true/false · uiPrompt(글, 처음 값) → 글/null
+//   opts: title, ok, cancel, danger(빨간 「주의」 창 — 지우기·초기화처럼 되돌릴 수 없는 일), placeholder, match(이 글 가운데 하나를 적어야 [확인]이 켜짐)
+// 창이 여러 개면 차례로 하나씩. Enter=[확인], Esc=[취소]. 시험은 window.UI_NATIVE_DLG = 1(자동 시험은 따로 정하지 않으면 1)이면 브라우저 창을 그대로 씀.
+(function () {
+  var Q = Promise.resolve();
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function mk(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  // 자동 시험(Playwright: navigator.webdriver)은 브라우저 창을 그대로 씀 — dialog 이벤트로 답하는 시험이 많음. 시험이 이 창을 보려면 window.UI_NATIVE_DLG = 0.
+  function native() {
+    var n = window.UI_NATIVE_DLG;
+    if (n === undefined) n = window.NS_NATIVE_DLG;
+    if (n === undefined) n = !!(navigator && navigator.webdriver);
+    return !!n;
+  }
+  function dlg(kind, msg, def, o) {
+    o = o || {}; msg = String(msg == null ? '' : msg);
+    if (native()) return Promise.resolve(kind === 'alert' ? window.alert(msg) : kind === 'confirm' ? window.confirm(msg) : window.prompt(msg, def == null ? '' : def));
+    var run = function () { return new Promise(function (done) {
+      var back = mk('div', 'ui-dlg-back'), box = mk('div', 'ui-dlg' + (o.danger ? ' danger' : ''));
+      box.setAttribute('role', kind === 'alert' ? 'alertdialog' : 'dialog'); box.setAttribute('aria-modal', 'true');
+      var icon = o.danger ? '!' : kind === 'alert' ? 'i' : kind === 'prompt' ? '✎' : '?';
+      var title = o.title || (o.danger ? '주의' : kind === 'alert' ? '알림' : kind === 'prompt' ? '입력' : '확인');
+      box.appendChild(mk('div', 'ui-dlg-head', '<span class="ui-dlg-ic">' + icon + '</span><b>' + esc(title) + '</b>'));
+      box.appendChild(mk('div', 'ui-dlg-msg', esc(msg)));
+      var inp = null;
+      if (kind === 'prompt') { inp = mk('input', 'ui-dlg-in'); inp.type = 'text'; inp.placeholder = o.placeholder || ''; inp.value = def == null ? '' : String(def); box.appendChild(inp); }
+      var row = mk('div', 'ui-dlg-btns'), no = null, ok = mk('button', 'ui-dlg-ok', esc(o.ok || '확인'));
+      ok.type = 'button';
+      if (kind !== 'alert') { no = mk('button', 'ui-dlg-no', esc(o.cancel || '취소')); no.type = 'button'; row.appendChild(no); }
+      row.appendChild(ok); box.appendChild(row); back.appendChild(box); (document.body || document.documentElement).appendChild(back);
+      var prev = document.activeElement;
+      var fits = function () { if (!inp || !o.match) return true; return o.match.indexOf(inp.value.trim()) >= 0; };
+      var sync = function () { ok.disabled = !fits(); };
+      var shut = false, end = function (v) {
+        if (shut) return; shut = true; document.removeEventListener('keydown', key, true); back.remove();
+        try { if (prev && prev.focus && document.contains(prev)) prev.focus(); } catch (e) {}
+        done(v);
+      };
+      var yes = function () { if (!fits()) return; end(kind === 'alert' ? undefined : kind === 'confirm' ? true : inp.value); };
+      var nay = function () { end(kind === 'alert' ? undefined : kind === 'confirm' ? false : null); };
+      var key = function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); nay(); }
+        else if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && !(e.target && e.target.tagName === 'TEXTAREA')) { e.preventDefault(); e.stopPropagation(); if (e.target === no) nay(); else yes(); }
+      };
+      ok.onclick = yes; if (no) no.onclick = nay;
+      back.addEventListener('mousedown', function (e) { if (e.target === back && kind === 'alert') nay(); });
+      if (inp) inp.oninput = sync; sync();
+      document.addEventListener('keydown', key, true);
+      setTimeout(function () { (inp || (o.danger && no) || ok).focus(); if (inp) inp.select(); }, 30);
+    }); };
+    var p = Q.then(run); Q = p.catch(function () {}); return p;
+  }
+  window.uiAlert = function (msg, o) { return dlg('alert', msg, '', o); };
+  window.uiConfirm = function (msg, o) { return dlg('confirm', msg, '', o); };
+  window.uiPrompt = function (msg, def, o) { return dlg('prompt', msg, def, o); };
+})();
+</script>
+<!-- UI-DIALOG:END -->
+</head>
+<body>
+
+<header class="app-header">
+  <h1>🍱 급식 확인 <span class="app-version">v1.1.4</span></h1>
+  <div class="header-info" id="headerInfo"></div>
+</header>
+
+<!-- 시작 화면 -->
+<section class="home hidden" id="homeView">
+  <h2>이 크롬북을 어디에 쓰나요?</h2>
+  <p class="lead">크롬북 A는 급식판을 찍고, 크롬북 B는 결과(P/F)를 크게 보여 줍니다. 두 기기의 <b>방 코드</b>를 같게 맞춰 주세요.</p>
+  <div class="mode-cards">
+    <button class="mode-card" type="button" data-mode="camera">
+      <div class="ico">📷</div><b>촬영 기기 (A)</b>
+      <span>배식 직후 급식판을 기준으로 찍어 두고, 식사 후 급식판을 찍어 판정합니다.</span>
+    </button>
+    <button class="mode-card" type="button" data-mode="display">
+      <div class="ico">📺</div><b>결과 화면 (B)</b>
+      <span>A에서 판정한 결과를 “퇴식구로 가세요” / “자리로 돌아가 좀 더 먹고 오세요”로 크게 보여 주고 소리로 알립니다.</span>
+    </button>
+  </div>
+  <div class="home-room">
+    <div class="field">
+      <label for="homeRoom">방 코드</label>
+      <input type="text" id="homeRoom" maxlength="20" placeholder="비워 두면 학교 기본 방 코드">
+      <span class="hint">같은 방 코드를 쓰는 A와 B끼리만 결과가 전달됩니다. 보통은 그대로 두세요(학교 기본 코드). 급식실이 여러 곳이면 서로 다른 코드를 쓰세요. 짐작하기 쉬운 코드(1, 2 같은)는 피하세요.</span>
+    </div>
+    <div class="field" id="homeApiField">
+      <label for="homeApi">웹앱 주소 (단독 파일로 열었을 때만)</label>
+      <input type="text" id="homeApi" placeholder="https://script.google.com/macros/s/.../exec">
+      <span class="hint">이 파일을 크롬북에서 직접 열었다면, 결과를 B로 보내기 위해 급식 확인 웹앱 주소(/exec)를 넣습니다. 비워 두면 같은 크롬북의 다른 탭으로만 전달됩니다(시험용).</span>
+    </div>
+  </div>
+</section>
+
+<!-- 촬영 기기 (A) -->
+<section class="cam-shell hidden" id="camView">
+  <div class="cam-main">
+    <div class="stage" id="stage">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="ghost" class="ghost hidden"></canvas>
+      <canvas id="setupCanvas" class="hidden"></canvas>
+      <canvas id="resultLayer" class="result-layer"></canvas>
+      <div class="msg" id="stageMsg">카메라를 켜는 중…</div>
+    </div>
+    <div class="stage-bar" id="setupBar">
+      <span class="grow" id="setupBarText" style="font-size:13px;color:#4a5a6a"></span>
+      <button class="btn small hidden" id="showLiveBtn" type="button">카메라 화면 보기</button>
+      <button class="btn small hidden" id="showRefBtn" type="button">기준 사진·칸 보기</button>
+    </div>
+    <div class="stage-bar hidden" id="runBar">
+      <button class="btn primary big" id="shootBtn" type="button">📸 촬영·판정 (Space)</button>
+      <label class="switch"><input type="checkbox" id="autoShoot"> 자동 촬영</label>
+      <label class="switch"><input type="checkbox" id="ghostToggle"> 위치 맞춤 안내</label>
+      <span class="grow"></span>
+      <span id="lastVerdict"></span>
+      <span class="counts" id="camCounts"></span>
+    </div>
+  </div>
+
+  <aside class="cam-side">
+    <div id="setupPanel">
+      <div class="warn hidden" id="camWarn"></div>
+      <div class="step">
+        <div class="step-title">① 카메라</div>
+        <div class="field">
+          <select id="camSelect"></select>
+          <span class="hint">카메라 위치와 각도를 고정해 두세요. 급식판을 놓는 자리에 테이프로 표시해 두면 판정이 정확해집니다.</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-title">② 빈 급식판 <span id="emptyState" class="todo">필요</span></div>
+        <p>깨끗한 빈 급식판을 놓는 자리에 두고 찍습니다. 카메라 위치가 그대로면 다음 날에도 다시 쓸 수 있습니다.</p>
+        <button class="btn" id="shootEmptyBtn" type="button">빈 급식판 찍기</button>
+      </div>
+      <div class="step">
+        <div class="step-title">③ 오늘 배식 급식판 <span id="refState" class="todo">필요</span></div>
+        <p>오늘 배식한 급식판 하나를 같은 자리에 두고 찍습니다. 반찬 칸은 자동으로 찾아지며, 사진 위를 끌어서 직접 추가·이동·크기 조절할 수 있습니다.</p>
+        <div class="row">
+          <button class="btn" id="shootRefBtn" type="button">배식 급식판 찍기</button>
+          <button class="btn small" id="autoBoxBtn" type="button">칸 다시 찾기</button>
+        </div>
+        <div class="dish-list" id="dishList"></div>
+      </div>
+      <div class="step">
+        <div class="step-title">④ 다 먹은 급식판 <span id="cleanState" class="todo">선택</span></div>
+        <p>다 먹은 급식판(양념 자국·국물 자국이 남은 그대로)을 하나 찍어 두면, 그 정도 자국은 남은 음식으로 세지 않습니다. 권장합니다.</p>
+        <div class="row">
+          <button class="btn" id="shootCleanBtn" type="button">다 먹은 급식판 찍기</button>
+          <button class="btn small hidden" id="delCleanBtn" type="button">지우기</button>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-title">⑤ 판정 기준</div>
+        <div class="range-row">남겨도 되는 양 <input type="range" id="maxLeft" min="0" max="80" step="5"><b id="maxLeftVal"></b></div>
+        <p style="margin-top:4px">칸마다 배식 때보다 이 비율보다 많이 남으면 F입니다.</p>
+        <div class="range-row">음식 감지 민감도 <input type="range" id="sens" min="1" max="10" step="1"><b id="sensVal"></b></div>
+        <p style="margin-top:4px">빈 칸에 음식이 있다고 나오면 낮추고, 남은 음식을 못 찾으면 높이세요.</p>
+        <button class="btn small" id="testJudgeBtn" type="button">시험 판정(B로 보내지 않음)</button>
+        <p style="margin-top:4px">급식판을 놓고 누르면 칸마다 남은 비율과 음식으로 본 곳(분홍)을 8초 보여 줍니다.</p>
+      </div>
+      <div class="step">
+        <button class="btn primary big" id="startRunBtn" type="button" style="width:100%">판정 시작</button>
+      </div>
+    </div>
+
+    <div id="runPanel" class="hidden">
+      <div class="step">
+        <div class="step-title">판정 중</div>
+        <p>학생이 급식판을 표시된 자리에 놓으면 <b>촬영·판정</b>을 누르거나 Space 키를 누릅니다. <b>자동 촬영</b>을 켜면 급식판이 놓이고 1초쯤 움직이지 않을 때 자동으로 찍습니다.</p>
+        <p>찍은 사진은 판정 결과를 2초 보여 준 뒤 바로 지웁니다. 저장하거나 전송하지 않습니다. B에는 P/F와 칸별 남은 비율만 보냅니다.</p>
+      </div>
+      <div class="step">
+        <div class="step-title">자동 촬영 기준 화면</div>
+        <p>자동 촬영은 급식판이 없는 상태의 화면을 기준으로 삼습니다. 한 번 기억하면 계속 쓰며, 카메라 위치나 조명이 바뀌었으면 카메라 앞을 비운 뒤 다시 기억시키세요.</p>
+        <button class="btn small" id="idleBtn" type="button">빈 자리 다시 기억</button>
+      </div>
+      <div class="step">
+        <button class="btn" id="backSetupBtn" type="button" style="width:100%">준비 화면으로</button>
+      </div>
+    </div>
+  </aside>
+</section>
+
+<!-- 결과 화면 (B) -->
+<section class="disp hidden" id="dispView">
+  <div class="disp-main idle" id="dispMain">
+    <div class="disp-band" id="dispBand"></div>
+    <canvas id="dispFx"></canvas>
+    <div class="disp-card">
+      <div class="disp-verdict" id="dispVerdict"></div>
+      <div class="disp-label" id="dispLabel">결과 대기 중...</div>
+      <div class="disp-sub" id="dispSub"></div>
+      <div class="disp-dishes" id="dispDishes"></div>
+      <div class="disp-time" id="dispTime"></div>
+    </div>
+  </div>
+  <div class="disp-foot">
+    <span>퇴식 <b id="cntP">0</b> · 더 먹기 <b id="cntF">0</b></span>
+    <span class="recent" id="recent"></span>
+    <span class="grow"></span>
+    <label class="switch"><input type="checkbox" id="soundToggle" checked> 효과음</label>
+    <label class="switch"><input type="checkbox" id="voiceToggle" checked> 음성 안내</label>
+    <button class="btn small" id="fullBtn" type="button">전체 화면</button>
+  </div>
+  <div class="start-cover" id="startCover">
+    <div class="box">
+      <b style="font-size:18px;color:#1a3a6b">결과 화면 시작</b>
+      <p>버튼을 눌러야 효과음과 음성 안내가 납니다. 시작하면 크롬북 A의 판정 결과가 여기에 바로 뜹니다.</p>
+      <button class="btn primary big" id="startDispBtn" type="button">시작</button>
+    </div>
+  </div>
+</section>
+
+<script>
+(function () {
+  'use strict';
+
+  // ───────── 공통 ─────────
+  var LS_PREFIX = 'lunchcheck_';
+  function lsGet(k, d) { try { var v = localStorage.getItem(LS_PREFIX + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(LS_PREFIX + k, JSON.stringify(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(LS_PREFIX + k); } catch (e) {} }
+  function $(id) { return document.getElementById(id); }
+  function show(el, on) { el.classList.toggle('hidden', !on); }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function hhmmss(t) { var d = new Date(t); function p(n) { return (n < 10 ? '0' : '') + n; } return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // 방 코드를 비우면 학교 기본 방 코드(웹앱이 BAKED.room 으로 넣어 줌)를 쓴다. 웹앱 없이 연 시험용 파일만 '1'
+  function cleanRoom(r) { r = String(r || '').trim().replace(/[^0-9A-Za-z가-힣_-]/g, '').slice(0, 20); return r || BAKED.room || '1'; }
+
+  var IS_GAS = !!(window.google && google.script && google.script.run);
+  // 웹앱에서 내려받은 촬영용 파일에는 서버(Code.gs)가 웹앱 주소·역할·방 코드를 넣어 준다.
+  var BAKED = {};
+  // 갤럭시 같은 안드로이드 기기는 받은 파일을 열면 카메라가 막힌다(2026-12-11 선생님 「갤럭시 A7 카메라 인식 못함」).
+  // 그래서 촬영 화면을 깃허브 Pages(https)에 이 파일 그대로 올려 두고, 웹앱이 주소 뒤 #에 웹앱 주소·방 코드를 붙여 연다(# 뒤는 깃허브로 가지 않음)
+  var CAMERA_PAGE = 'https://gung-yeah.github.io/lunch-camera/';
+  var params = {};
+  var state = { room: '', api: '' };
+
+  // ───────── A → B 전달 ─────────
+  // 웹앱 안: google.script.run / 단독 파일 + 웹앱 주소: fetch / 둘 다 없으면: 같은 브라우저 탭끼리(localStorage)
+  var Relay = {
+    kind: function () { return IS_GAS ? 'gas' : (state.api ? 'http' : 'local'); },
+    push: function (item) {
+      var room = state.room, kind = this.kind();
+      if (kind === 'gas') {
+        return new Promise(function (ok, no) {
+          google.script.run.withSuccessHandler(ok).withFailureHandler(no).pushResult(room, JSON.stringify(item));
+        });
+      }
+      if (kind === 'http') {
+        var url = state.api + '?action=push&room=' + encodeURIComponent(room) + '&data=' + encodeURIComponent(JSON.stringify(item));
+        return fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); });
+      }
+      var box = lsGet('local_' + room, { epoch: 'local', items: [] });
+      var last = box.items.length ? box.items[box.items.length - 1].seq : 0;
+      item.seq = last + 1; item.at = Date.now();
+      box.items.push(item); box.items = box.items.slice(-20);
+      lsSet('local_' + room, box);
+      return Promise.resolve({ ok: true, seq: item.seq });
+    },
+    poll: function (since) {
+      var room = state.room, kind = this.kind();
+      if (kind === 'gas') {
+        return new Promise(function (ok, no) {
+          google.script.run.withSuccessHandler(ok).withFailureHandler(no).pollResults(room, since);
+        });
+      }
+      if (kind === 'http') {
+        var url = state.api + '?action=poll&room=' + encodeURIComponent(room) + '&since=' + since;
+        return fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); });
+      }
+      var box = lsGet('local_' + room, { epoch: 'local', items: [] });
+      var last = box.items.length ? box.items[box.items.length - 1].seq : 0;
+      return Promise.resolve({ ok: true, epoch: box.epoch, last: last, items: box.items.filter(function (i) { return i.seq > since; }) });
+    }
+  };
+
+  function setHeader(html) { $('headerInfo').innerHTML = html; }
+  function headerFor(modeName) {
+    var where = { gas: '웹앱', http: '웹앱 주소 연결', local: '같은 크롬북 탭끼리(시험용)' }[Relay.kind()];
+    return '<span>' + modeName + '</span><span>방 코드 <b style="color:#fff">' + esc(state.room) + '</b></span>' +
+      '<span><span class="dot" id="netDot"></span>' + where + '</span><a id="homeLink">기기 역할 바꾸기</a>';
+  }
+  function bindHomeLink() { var a = $('homeLink'); if (a) a.onclick = function () { lsDel('mode'); location.reload(); }; }
+  function netOk(ok) { var d = $('netDot'); if (d) d.className = 'dot ' + (ok ? 'ok' : 'bad'); }
+
+  // ───────── 이미지 분석 ─────────
+  // 모든 비교는 가로 AW 픽셀로 줄인 영상에서 한다. 칸 좌표는 빈 급식판 사진 기준(0~1 비율).
+  var AW = 192;
+
+  function grab(video, w) {
+    var vw = video.videoWidth, vh = video.videoHeight;
+    var h = Math.max(1, Math.round(w * vh / vw));
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, w, h);
+    var d = ctx.getImageData(0, 0, w, h).data;
+    c.width = 0; c.height = 0;
+    return { w: w, h: h, data: d };
+  }
+
+  // RGBA → 3x3 흐림 처리한 RGB(Float32) + 밝기 + 경계 세기
+  function prep(raw) {
+    var w = raw.w, h = raw.h, n = w * h, src = raw.data, i, x, y;
+    var rgb0 = new Float32Array(n * 3);
+    for (i = 0; i < n; i++) { rgb0[i * 3] = src[i * 4]; rgb0[i * 3 + 1] = src[i * 4 + 1]; rgb0[i * 3 + 2] = src[i * 4 + 2]; }
+    var rgb = new Float32Array(n * 3);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var r = 0, g = 0, b = 0, c = 0;
+      for (var dy = -1; dy <= 1; dy++) {
+        var yy = y + dy; if (yy < 0 || yy >= h) continue;
+        for (var dx = -1; dx <= 1; dx++) {
+          var xx = x + dx; if (xx < 0 || xx >= w) continue;
+          var j = (yy * w + xx) * 3; r += rgb0[j]; g += rgb0[j + 1]; b += rgb0[j + 2]; c++;
+        }
+      }
+      var k = (y * w + x) * 3; rgb[k] = r / c; rgb[k + 1] = g / c; rgb[k + 2] = b / c;
+    }
+    var img = { w: w, h: h, rgb: rgb };
+    finishPrep(img);
+    return img;
+  }
+  function finishPrep(img) {
+    var w = img.w, h = img.h, n = w * h, rgb = img.rgb, gray = new Float32Array(n), grad = new Float32Array(n), s = 0, i, x, y;
+    for (i = 0; i < n; i++) { gray[i] = 0.299 * rgb[i * 3] + 0.587 * rgb[i * 3 + 1] + 0.114 * rgb[i * 3 + 2]; s += gray[i]; }
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      i = y * w + x;
+      grad[i] = Math.abs(gray[i + 1] - gray[i - 1]) + Math.abs(gray[i + w] - gray[i - w]);
+    }
+    img.gray = gray; img.grad = grad; img.mean = s / n;
+  }
+  // 조명·카메라 자동 밝기/색감 차이 보정.
+  // 색(R,G,B)마다 "이 사진 = a × 기준 사진 + b" 관계를 찾아 기준 사진 쪽으로 되돌린다.
+  // 음식이 있는 곳은 관계에서 벗어나므로, 벗어난 점을 빼고 다시 맞추기를 반복해 음식 영향 없이 맞춘다.
+  function matchLight(img, base, shift) {
+    var w = base.w, h = base.h, c, it, i, x, y;
+    if (img.w !== w || img.h !== h) return img;
+    var f = mapper(shift, w, h), xs = [], ys = [];
+    for (y = 0; y < h; y += 2) for (x = 0; x < w; x += 2) {
+      var q = f(x, y); if (q < 0) continue;
+      xs.push((y * w + x) * 3); ys.push(q * 3);
+    }
+    var n = xs.length, A = [1, 1, 1], B = [0, 0, 0], keep = new Uint8Array(n), res = new Float32Array(n);
+    for (c = 0; c < 3; c++) {
+      // 출발점: 두 점을 골라 직선을 그어 보기를 여러 번 하고, 가장 많은 점이 맞는 직선을 고른다.
+      // 화면 대부분(식탁·급식판)이 따르는 관계를 찾으므로 음식이 섞여도 흔들리지 않는다.
+      var a = 1, b = 0, bestIn = -1, seed = 12345 + c;
+      function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+      for (var tr = 0; tr < 300; tr++) {
+        var p1 = (rnd() * n) | 0, p2 = (rnd() * n) | 0;
+        var ea = base.rgb[xs[p1] + c], eb = base.rgb[xs[p2] + c];
+        if (Math.abs(eb - ea) < 20) continue;
+        var ta = (img.rgb[ys[p2] + c] - img.rgb[ys[p1] + c]) / (eb - ea);
+        if (ta < 0.4 || ta > 2.5) continue;
+        var tb = img.rgb[ys[p1] + c] - ta * ea, inl = 0;
+        for (i = 0; i < n; i += 3) if (Math.abs(img.rgb[ys[i] + c] - (ta * base.rgb[xs[i] + c] + tb)) <= 10) inl++;
+        if (inl > bestIn) { bestIn = inl; a = ta; b = tb; }
+      }
+      // 한 번도 못 그었거나(색이 한 가지뿐) 맞는 점이 적으면 보정하지 않은 상태에서 출발
+      var idIn = 0; for (i = 0; i < n; i += 3) if (Math.abs(img.rgb[ys[i] + c] - base.rgb[xs[i] + c]) <= 10) idIn++;
+      if (idIn >= bestIn) { a = 1; b = 0; }
+      for (it = 0; it < 5; it++) {
+        // 지금 관계에서 크게 벗어난 점(음식)을 빼고
+        var hist = new Uint32Array(256);
+        for (i = 0; i < n; i++) { res[i] = Math.abs(img.rgb[ys[i] + c] - (a * base.rgb[xs[i] + c] + b)); hist[Math.min(255, res[i] | 0)]++; }
+        var acc = 0, med = 0; for (med = 0; med < 256; med++) { acc += hist[med]; if (acc >= n / 2) break; }
+        var lim = Math.max(6, 3 * 1.4826 * med);
+        for (i = 0; i < n; i++) keep[i] = res[i] <= lim ? 1 : 0;
+        // 남은 점으로 a, b 를 다시 맞춘다
+        var sx0 = 0, sy0 = 0, sxx = 0, sxy = 0, m = 0;
+        for (i = 0; i < n; i++) {
+          if (!keep[i]) continue;
+          var e = base.rgb[xs[i] + c], v = img.rgb[ys[i] + c];
+          if (e > 250 || v > 250) continue; // 하얗게 날아간 곳은 빼고
+          sx0 += e; sy0 += v; sxx += e * e; sxy += e * v; m++;
+        }
+        if (m < n * 0.15) break;
+        var den = m * sxx - sx0 * sx0;
+        if (den < m * m * 25) { a = sx0 > 0 ? sy0 / sx0 : a; b = 0; continue; } // 색이 한 가지뿐이면 비율만
+        a = (m * sxy - sx0 * sy0) / den; b = (sy0 - a * sx0) / m;
+        if (a < 0.4 || a > 2.5) { a = Math.max(0.4, Math.min(2.5, a)); b = (sy0 - a * sx0) / m; }
+      }
+      A[c] = a; B[c] = b;
+    }
+    var rgb = new Float32Array(img.rgb.length);
+    for (i = 0; i < rgb.length; i++) { c = i % 3; rgb[i] = Math.max(0, Math.min(255, (img.rgb[i] - B[c]) / A[c])); }
+    var out = { w: img.w, h: img.h, rgb: rgb };
+    finishPrep(out);
+    return out;
+  }
+  // 빈 급식판 좌표 (x,y) → 이 사진의 픽셀 번호. 급식판이 돌아가(rot도) 밀려(dx,dy) 놓인 것을 되돌린다.
+  function mapper(sh, w, h) {
+    var ang = ((sh && sh.rot) || 0) * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
+    var cx = (w - 1) / 2, cy = (h - 1) / 2, dx = sh ? sh.dx : 0, dy = sh ? sh.dy : 0;
+    return function (x, y) {
+      var X = Math.round(ca * (x - cx) - sa * (y - cy) + cx + dx), Y = Math.round(sa * (x - cx) + ca * (y - cy) + cy + dy);
+      return (X < 0 || Y < 0 || X >= w || Y >= h) ? -1 : Y * w + X;
+    };
+  }
+  // 급식판이 밀리거나(가로 폭의 ±10%) 돌아가 놓여도(±6도) 맞도록 위치 차이를 찾는다
+  function align(img, base) {
+    var w = base.w, h = base.h, R = Math.round(w * 0.1), best = { dx: 0, dy: 0, rot: 0, s: Infinity };
+    if (img.w !== w || img.h !== h) return best;
+    var gi = 0, gb = 0, k;
+    for (k = 0; k < w * h; k++) { gi += img.grad[k]; gb += base.grad[k]; }
+    var ki = gi > 0 ? (w * h) / gi : 1, kb = gb > 0 ? (w * h) / gb : 1;
+    var px = [], py = [], bv = [];
+    for (var y = R; y < h - R; y += 2) for (var x = R; x < w - R; x += 2) { px.push(x); py.push(y); bv.push(base.grad[y * w + x] * kb); }
+    var n = px.length, cx = (w - 1) / 2, cy = (h - 1) / 2, RX = new Int32Array(n), RY = new Int32Array(n);
+    function prepRot(rot) {
+      var a = rot * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      for (var i = 0; i < n; i++) { RX[i] = Math.round(ca * (px[i] - cx) - sa * (py[i] - cy) + cx); RY[i] = Math.round(sa * (px[i] - cx) + ca * (py[i] - cy) + cy); }
+    }
+    function score(rot, dx, dy, step) {
+      var s = 0, m = 0, tot = 0;
+      for (var i = 0; i < n; i += step) {
+        tot++;
+        var X = RX[i] + dx, Y = RY[i] + dy;
+        if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+        s += Math.abs(img.grad[Y * w + X] * ki - bv[i]); m++;
+      }
+      return m > tot * 0.6 ? s / m + 0.002 * (Math.abs(dx) + Math.abs(dy)) + 0.003 * Math.abs(rot) : Infinity;
+    }
+    var rot, dx, dy, sc;
+    // 1단계: 각도 1.5도, 위치 2픽셀 간격으로 성기게 (표본도 1/4만)
+    for (rot = -6; rot <= 6; rot += 1.5) {
+      prepRot(rot);
+      for (dy = -R; dy <= R; dy += 2) for (dx = -R; dx <= R; dx += 2) {
+        sc = score(rot, dx, dy, 4); if (sc < best.s) best = { dx: dx, dy: dy, rot: rot, s: sc };
+      }
+    }
+    best.s = Infinity;
+    var b0 = best;
+    for (rot = b0.rot - 0.75; rot <= b0.rot + 0.75 + 1e-9; rot += 0.25) {
+      prepRot(rot);
+      for (dy = b0.dy - 2; dy <= b0.dy + 2; dy++) for (dx = b0.dx - 2; dx <= b0.dx + 2; dx++) {
+        sc = score(rot, dx, dy, 1); if (sc < best.s) best = { dx: dx, dy: dy, rot: rot, s: sc };
+      }
+    }
+    return best;
+  }
+  function sensToT(sens) { return 74 - sens * 6; } // 자동 기준값이 없을 때만 쓰는 예전 방식
+  // (x,y) 의 색과 빈 급식판 (x,y) 주변 3×3 중 가장 가까운 색의 차이.
+  // 사진이 1픽셀쯤 어긋나도 급식판 칸 테두리를 음식으로 착각하지 않게 한다.
+  function distAt(img, a, empty, x, y) {
+    var w = empty.w, h = empty.h, best = 1e9, r = img.rgb[a], g = img.rgb[a + 1], bl = img.rgb[a + 2];
+    for (var yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) {
+      for (var xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+        var b = (yy * w + xx) * 3, dr = r - empty.rgb[b], dg = g - empty.rgb[b + 1], db = bl - empty.rgb[b + 2];
+        var d = dr * dr + dg * dg + db * db; if (d < best) best = d;
+      }
+    }
+    return Math.sqrt(best);
+  }
+  // 배식 사진과 빈 급식판의 색 차이로 "음식" 기준값을 자동으로 정한다.
+  // 화면 대부분(식탁·급식판 테두리·빈 곳)은 음식이 아니므로, 그 부분의 흔들림(카메라 잡음) 크기를 재고
+  // 그보다 확실히 큰 차이만 음식으로 본다. 흰 밥·두부처럼 급식판과 비슷한 색도 놓치지 않기 위함.
+  function autoThreshold(img, shift, empty) {
+    var w = empty.w, h = empty.h, hist = new Float64Array(256), total = 0, x, y, t, f = mapper(shift, w, h);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var q = f(x, y); if (q < 0) continue;
+      hist[Math.min(255, Math.round(distAt(img, q * 3, empty, x, y)))]++; total++;
+    }
+    function pct(q) { var acc = 0; for (t = 0; t < 256; t++) { acc += hist[t]; if (acc >= total * q) return t; } return 255; }
+    // 하위 40% 는 거의 확실히 음식이 아닌 곳: 그 분포로 잡음 크기를 잰다
+    var p20 = pct(0.2), p40 = pct(0.4);
+    var noise = p40 + 4 * Math.max(2, p40 - p20);
+    return Math.max(16, Math.min(60, Math.round(noise + 8)));
+  }
+  // 민감도 5 = 자동 기준값 그대로. 높이면 기준이 낮아져 음식을 더 많이 찾는다.
+  function thresholdFor(autoT, sens) {
+    if (!autoT) return sensToT(sens);
+    return Math.max(8, Math.min(110, autoT * Math.pow(0.88, sens - 5)));
+  }
+  // 빈 급식판과 색이 다른 곳 = 음식. 결과는 빈 급식판 좌표 기준 마스크
+  function foodMask(img, shift, empty, T) {
+    var w = empty.w, h = empty.h, m = new Uint8Array(w * h), x, y, f = mapper(shift, w, h);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var q = f(x, y); if (q < 0) continue;
+      if (distAt(img, q * 3, empty, x, y) > T) m[y * w + x] = 1;
+    }
+    // 반짝임 같은 작은 점과, 급식판 테두리가 조금 어긋나 생기는 가는 선(2픽셀 이하)은 지운다
+    var er = new Uint8Array(w * h), out = new Uint8Array(w * h), i;
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      i = y * w + x;
+      if (m[i] && m[i - 1] && m[i + 1] && m[i - w] && m[i + w]) er[i] = 1;
+    }
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      i = y * w + x;
+      if (er[i] || er[i - 1] || er[i + 1] || er[i - w] || er[i + w]) out[i] = m[i];
+    }
+    return out;
+  }
+  function boxPx(b, w, h) {
+    return { x0: Math.max(0, Math.floor(b.x * w)), y0: Math.max(0, Math.floor(b.y * h)), x1: Math.min(w, Math.ceil((b.x + b.w) * w)), y1: Math.min(h, Math.ceil((b.y + b.h) * h)) };
+  }
+  function countIn(mask, b, w, h) {
+    var p = boxPx(b, w, h), c = 0;
+    for (var y = p.y0; y < p.y1; y++) for (var x = p.x0; x < p.x1; x++) c += mask[y * w + x];
+    return c;
+  }
+  // 벽 지도(빈 급식판 기준): 밝기가 크게 바뀌는 곳(칸 벽·급식판 테두리). 잡음에 속지 않게 한 번 더 흐리게 한 뒤 재고,
+  // 1픽셀 두껍게 해서 틈을 막는다.
+  function wallMap(empty) {
+    var w = empty.w, h = empty.h, n = w * h, i, x, y, wall = new Uint8Array(n);
+    var sm = new Float32Array(n), gr = new Float32Array(n), gh = new Uint32Array(512);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var sum = 0, c2 = 0;
+      for (var yy = Math.max(0, y - 2); yy <= Math.min(h - 1, y + 2); yy++) for (var xx = Math.max(0, x - 2); xx <= Math.min(w - 1, x + 2); xx++) { sum += empty.gray[yy * w + xx]; c2++; }
+      sm[y * w + x] = sum / c2;
+    }
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      i = y * w + x; gr[i] = Math.abs(sm[i + 1] - sm[i - 1]) + Math.abs(sm[i + w] - sm[i - w]);
+      gh[Math.min(511, gr[i] | 0)]++;
+    }
+    var acc = 0, med = 0; for (med = 0; med < 512; med++) { acc += gh[med]; if (acc >= n / 2) break; }
+    var Tw = Math.max(4, med * 3);
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      i = y * w + x;
+      if (gr[i] > Tw || gr[i - 1] > Tw || gr[i + 1] > Tw || gr[i - w] > Tw || gr[i + w] > Tw) wall[i] = 1;
+    }
+    for (x = 0; x < w; x++) { wall[x] = 1; wall[(h - 1) * w + x] = 1; }
+    for (y = 0; y < h; y++) { wall[y * w] = 1; wall[y * w + w - 1] = 1; }
+    return wall;
+  }
+  // 배식 사진에서 찾은 음식 덩어리마다, 빈 급식판 사진에서 그 자리의 "칸 바닥"을 벽(밝기가 크게 바뀌는 선)까지
+  // 채워 넓혀 칸을 찾는다. 한 칸에 반찬 조각이 여러 개여도 칸 하나로 묶이고, 학생이 남은 음식을 칸 안에서
+  // 옮겨도 칸 안에서 센다. 벽을 못 찾으면(칸이 화면 20% 이상으로 번짐) 음식 덩어리 둘레를 칸으로 쓴다.
+  function autoBoxes(mask, w, h, empty) {
+    var n = w * h, i, x, y, k;
+    // 음식 덩어리 나누기
+    var lab = new Int32Array(n), comps = [], id = 0;
+    for (i = 0; i < n; i++) {
+      if (!mask[i] || lab[i]) continue;
+      id++; var st = [i], pix = [], x0 = w, y0 = h, x1 = 0, y1 = 0; lab[i] = id;
+      while (st.length) {
+        var p = st.pop(), px = p % w, py = (p - px) / w; pix.push(p);
+        if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+        var nb = [px > 0 ? p - 1 : -1, px < w - 1 ? p + 1 : -1, py > 0 ? p - w : -1, py < h - 1 ? p + w : -1];
+        for (k = 0; k < 4; k++) { var q = nb[k]; if (q >= 0 && mask[q] && !lab[q]) { lab[q] = id; st.push(q); } }
+      }
+      if (pix.length >= n * 0.002) comps.push({ pix: pix, x0: x0, y0: y0, x1: x1, y1: y1, area: pix.length });
+    }
+    var wall = empty ? wallMap(empty) : new Uint8Array(n);
+    // 덩어리마다 칸 바닥 채우기. 이미 다른 덩어리가 채운 칸이면 같은 칸으로 묶는다.
+    var region = new Int32Array(n), groups = [], cap = n * 0.2; // 칸 하나가 화면의 20%를 넘으면 벽을 못 찾고 번진 것
+    comps.forEach(function (c) {
+      var g = null, j;
+      for (j = 0; j < c.pix.length && !g; j++) { var r = region[c.pix[j]]; if (r > 0 && groups[r - 1].ok) g = groups[r - 1]; }
+      if (!g && empty) {
+        var gid = groups.length + 1, st2 = [], cnt = 0, fx0 = w, fy0 = h, fx1 = 0, fy1 = 0, filled = [];
+        for (j = 0; j < c.pix.length; j++) { var s0 = c.pix[j]; if (!wall[s0] && !region[s0]) { region[s0] = gid; st2.push(s0); } }
+        while (st2.length && cnt <= cap) {
+          var p2 = st2.pop(), qx = p2 % w, qy = (p2 - qx) / w; cnt++; filled.push(p2);
+          if (qx < fx0) fx0 = qx; if (qx > fx1) fx1 = qx; if (qy < fy0) fy0 = qy; if (qy > fy1) fy1 = qy;
+          var nb2 = [p2 - 1, p2 + 1, p2 - w, p2 + w];
+          for (k = 0; k < 4; k++) { var q2 = nb2[k]; if (q2 >= 0 && q2 < n && !wall[q2] && !region[q2]) { region[q2] = gid; st2.push(q2); } }
+        }
+        var ok = cnt > 0 && cnt <= cap && st2.length === 0;
+        if (!ok) { filled.concat(st2).forEach(function (q3) { region[q3] = -1; }); } // 번짐: 칸 바닥으로 쓰지 않음
+        g = { ok: ok, x0: fx0, y0: fy0, x1: fx1, y1: fy1, area: 0, comps: [] };
+        groups.push(g);
+        if (!ok) { g.x0 = w; g.y0 = h; g.x1 = 0; g.y1 = 0; }
+      }
+      if (!g) { g = { ok: false, x0: w, y0: h, x1: 0, y1: 0, area: 0, comps: [] }; groups.push(g); }
+      g.comps.push(c); g.area += c.area;
+      g.x0 = Math.min(g.x0, c.x0); g.y0 = Math.min(g.y0, c.y0); g.x1 = Math.max(g.x1, c.x1); g.y1 = Math.max(g.y1, c.y1);
+    });
+    var out = groups.filter(function (g) {
+      if (!g.comps.length || g.area < n * 0.004) return false;
+      var bw = g.x1 - g.x0 + 1, bh = g.y1 - g.y0 + 1;
+      // 칸 벽을 못 찾은 덩어리 중 가늘고 긴 띠(급식판 가장자리 어긋남)는 칸으로 보지 않는다
+      if (!g.ok && (Math.min(bw, bh) < 6 || Math.max(bw, bh) / Math.min(bw, bh) > 4 || g.area < bw * bh * 0.3)) return false;
+      return true;
+    });
+    out.sort(function (a, b) { return b.area - a.area; });
+    out = out.slice(0, 8);
+    var rowH = h * 0.18;
+    out.sort(function (a, b) { var ra = Math.round(a.y0 / rowH), rb = Math.round(b.y0 / rowH); return ra !== rb ? ra - rb : a.x0 - b.x0; });
+    return out.map(function (g) {
+      var pad = g.ok ? 1 : 2;
+      var X0 = Math.max(0, g.x0 - pad), Y0 = Math.max(0, g.y0 - pad), X1 = Math.min(w, g.x1 + 1 + pad), Y1 = Math.min(h, g.y1 + 1 + pad);
+      return { x: X0 / w, y: Y0 / h, w: (X1 - X0) / w, h: (Y1 - Y0) / h };
+    });
+  }
+  // ───────── 판정(2026-12-09 엄격·정확하게) ─────────
+  // 예전 방식(빈 급식판과 색이 다르면 음식)은 다 먹은 판의 양념 얼룩·국물 자국·부스러기·수저도 음식으로 세어
+  // 다 먹어도 F가 났다. 지금은 ① 칸 바닥만 세고(칸 벽·옆 칸 빼기) ② 남은 것이 그 칸 배식 음식의 색에 가까워야
+  // 음식으로 보고(얼룩은 급식판 색과 음식 색의 중간이라 빠짐) ③ 가는 것(젓가락·밥알)은 지우고
+  // ④ 사진 3장을 겹쳐 잡음을 줄인다.
+  // 칸 사각형 안의 칸 바닥(벽이 아닌 곳 중 가장 큰 덩어리). 벽을 못 찾으면 사각형 전체
+  function zoneFor(b, wall, w, h) {
+    var p = boxPx(b, w, h), all = [], x, y, i, k;
+    for (y = p.y0; y < p.y1; y++) for (x = p.x0; x < p.x1; x++) if (!wall[y * w + x]) all.push(y * w + x);
+    var rectN = Math.max(1, (p.x1 - p.x0) * (p.y1 - p.y0));
+    var seen = new Uint8Array(w * h), best = [];
+    for (k = 0; k < all.length; k++) {
+      if (seen[all[k]]) continue;
+      var st = [all[k]], comp = []; seen[all[k]] = 1;
+      while (st.length) {
+        var q = st.pop(), qx = q % w, qy = (q - qx) / w; comp.push(q);
+        var nb = [qx > p.x0 ? q - 1 : -1, qx < p.x1 - 1 ? q + 1 : -1, qy > p.y0 ? q - w : -1, qy < p.y1 - 1 ? q + w : -1];
+        for (i = 0; i < 4; i++) { var r = nb[i]; if (r >= 0 && !wall[r] && !seen[r]) { seen[r] = 1; st.push(r); } }
+      }
+      if (comp.length > best.length) best = comp;
+    }
+    var z = best.length >= all.length * 0.35 && best.length >= rectN * 0.15 ? best : all.length >= rectN * 0.15 ? all : null;
+    if (!z) { z = []; for (y = p.y0; y < p.y1; y++) for (x = p.x0; x < p.x1; x++) z.push(y * w + x); }
+    return Int32Array.from(z);
+  }
+  // 마스크 열기(r번 깎은 뒤 r번 불리기): 폭이 2r+1 픽셀보다 가는 것(젓가락·밥알·얼룩 줄)을 지운다
+  function openMask(m, w, h, r) {
+    var a = m, i, x, y, t;
+    for (t = 0; t < r; t++) {
+      var b = new Uint8Array(w * h);
+      for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+        i = y * w + x;
+        if (a[i] && a[i - 1] && a[i + 1] && a[i - w] && a[i + w] && a[i - w - 1] && a[i - w + 1] && a[i + w - 1] && a[i + w + 1]) b[i] = 1;
+      }
+      a = b;
+    }
+    for (t = 0; t < r; t++) {
+      var c = new Uint8Array(w * h);
+      for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+        i = y * w + x;
+        if (a[i] || a[i - 1] || a[i + 1] || a[i - w] || a[i + w] || a[i - w - 1] || a[i - w + 1] || a[i + w - 1] || a[i + w + 1]) c[i] = 1;
+      }
+      a = c;
+    }
+    if (a === m) return m;
+    for (i = 0; i < a.length; i++) a[i] = a[i] && m[i] ? 1 : 0;   // 원래 마스크 밖으로 번지지 않게
+    return a;
+  }
+  // 배식 음식의 대표 색(칸마다 몇 가지). 음식 덩어리 가장자리(급식판 색과 섞인 곳)는 빼고 속만 쓴다.
+  function paletteFor(li, shift, empty, mask, zone) {
+    var w = empty.w, h = empty.h, f = mapper(shift, w, h), core = openCore(mask, w, h), pts = [], k, i, it;
+    for (k = 0; k < zone.length; k++) {
+      var z = zone[k]; if (!core[z]) continue;
+      var q = f(z % w, (z - z % w) / w); if (q < 0) continue;
+      pts.push([li.rgb[q * 3], li.rgb[q * 3 + 1], li.rgb[q * 3 + 2]]);
+    }
+    if (pts.length < 12) {   // 속이 거의 없으면 음식 마스크 전체로
+      for (k = 0; k < zone.length; k++) {
+        var z2 = zone[k]; if (!mask[z2]) continue;
+        var q2 = f(z2 % w, (z2 - z2 % w) / w); if (q2 >= 0) pts.push([li.rgb[q2 * 3], li.rgb[q2 * 3 + 1], li.rgb[q2 * 3 + 2]]);
+      }
+    }
+    if (!pts.length) return [];
+    if (pts.length > 3000) { var step = pts.length / 3000, sp = []; for (k = 0; k < 3000; k++) sp.push(pts[Math.floor(k * step)]); pts = sp; }
+    // k-평균(가장 먼 점부터 고르는 시작) — 색 6가지
+    var K = Math.min(6, pts.length), cen = [pts[0].slice()], dmin = new Float64Array(pts.length).fill(1e18);
+    while (cen.length < K) {
+      var far = 0, fd = -1, last = cen[cen.length - 1];
+      for (i = 0; i < pts.length; i++) { var dd = d2(pts[i], last); if (dd < dmin[i]) dmin[i] = dd; if (dmin[i] > fd) { fd = dmin[i]; far = i; } }
+      if (fd < 25) break;
+      cen.push(pts[far].slice());
+    }
+    var asg = new Int32Array(pts.length);
+    for (it = 0; it < 12; it++) {
+      var sum = cen.map(function () { return [0, 0, 0, 0]; });
+      for (i = 0; i < pts.length; i++) {
+        var bi = 0, bd = 1e18; for (k = 0; k < cen.length; k++) { var e = d2(pts[i], cen[k]); if (e < bd) { bd = e; bi = k; } }
+        asg[i] = bi; sum[bi][0] += pts[i][0]; sum[bi][1] += pts[i][1]; sum[bi][2] += pts[i][2]; sum[bi][3]++;
+      }
+      cen = cen.map(function (c, j) { return sum[j][3] ? [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3], sum[j][3]] : c; });
+    }
+    // 아주 적은 색(가장자리 섞임·반짝임)은 버린다
+    return cen.filter(function (c) { return (c[3] || 0) >= pts.length * 0.04; }).map(function (c) { return [c[0], c[1], c[2]]; });
+  }
+  function d2(a, b) { var x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return x * x + y * y + z * z; }
+  function openCore(m, w, h) {   // 2픽셀 깎은 속
+    var a = m;
+    for (var t = 0; t < 2; t++) {
+      var b = new Uint8Array(w * h);
+      for (var y = 1; y < h - 1; y++) for (var x = 1; x < w - 1; x++) {
+        var i = y * w + x; if (a[i] && a[i - 1] && a[i + 1] && a[i - w] && a[i + w]) b[i] = 1;
+      }
+      a = b;
+    }
+    return a;
+  }
+  // 남은 음식 마스크: 빈 급식판과 T보다 다르고, 그 칸 배식 음식 색 쪽에 더 가까운 곳(빈 급식판 좌표)
+  var FOOD_RATIO = 0.8;   // 음식 색까지 거리 < 급식판 색까지 거리 × 이 값이어야 음식
+  function leftMask(li, shift, empty, T, zones, pals) {
+    var w = empty.w, h = empty.h, m = new Uint8Array(w * h), f = mapper(shift, w, h), k, j;
+    zones.forEach(function (zone, bi) {
+      var pal = pals[bi] || [];
+      for (k = 0; k < zone.length; k++) {
+        var z = zone[k], x = z % w, y = (z - x) / w, q = f(x, y); if (q < 0) continue;
+        var dE = distAt(li, q * 3, empty, x, y); if (dE <= T) continue;
+        var px = [li.rgb[q * 3], li.rgb[q * 3 + 1], li.rgb[q * 3 + 2]], dF = 1e9;
+        for (j = 0; j < pal.length; j++) dF = Math.min(dF, Math.sqrt(d2(px, pal[j])));
+        if (dF < dE * FOOD_RATIO) m[z] = 1;
+      }
+    });
+    return openMask(m, w, h, 2);
+  }
+  function countZone(m, zone) { var c = 0; for (var k = 0; k < zone.length; k++) c += m[zone[k]]; return c; }
+  // 칸 밖(급식판 테두리·식탁)에서 빈 급식판과 크게 다른 곳의 비율 — 급식판을 엉뚱하게 놓았거나 손이 들어오면 커진다
+  function outsideDiff(li, shift, empty, T, inZone) {
+    var w = empty.w, h = empty.h, f = mapper(shift, w, h), c = 0, n = 0, x, y;
+    for (y = 2; y < h - 2; y += 2) for (x = 2; x < w - 2; x += 2) {
+      var z = y * w + x; if (inZone[z]) continue;
+      var q = f(x, y); if (q < 0) continue;
+      n++; if (distAt(li, q * 3, empty, x, y) > T * 2) c++;
+    }
+    return n ? c / n : 0;
+  }
+  // 준비: 빈 급식판·배식 사진·칸으로 판정에 쓸 것을 만든다
+  function buildModel(empty, ref, refShift, boxes, T) {
+    var w = empty.w, h = empty.h, rl = matchLight(ref, empty, refShift);
+    var raw = foodMask(rl, refShift, empty, T), mask = openMask(raw, w, h, 2), wall = wallMap(empty);
+    var zones = boxes.map(function (b) { return zoneFor(b, wall, w, h); });
+    var inZone = new Uint8Array(w * h); zones.forEach(function (z) { for (var k = 0; k < z.length; k++) inZone[z[k]] = 1; });
+    var pals = zones.map(function (z) { return paletteFor(rl, refShift, empty, raw, z); });
+    return {
+      T: T, zones: zones, pals: pals, inZone: inZone, rawMask: raw,
+      refCounts: zones.map(function (z) { return countZone(mask, z); }),
+      outsideRef: outsideDiff(rl, refShift, empty, T, inZone)
+    };
+  }
+  // 판정 하나. base: 다 먹은 급식판 사진에서 잰 칸별 남은 것(얼룩 등, 없으면 0)
+  function judgeImage(empty, model, boxes, img, maxLeft, base) {
+    if (img.w !== empty.w || img.h !== empty.h) return null;
+    var shift = align(img, empty), li = matchLight(img, empty, shift);
+    var out = outsideDiff(li, shift, empty, model.T, model.inZone);
+    var m = leftMask(li, shift, empty, model.T, model.zones, model.pals), dishes = [], fail = false;
+    var counts = model.zones.map(function (z) { return countZone(m, z); });
+    boxes.forEach(function (b, i) {
+      var zone = model.zones[i], ref = model.refCounts[i] || 0;
+      if (!zone || ref < zone.length * 0.05 || !(model.pals[i] || []).length) return;   // 배식 때 음식이 거의 없던 칸은 빼고 판정
+      var b0 = Math.min(ref * 0.5, (base && base[i]) || 0);
+      var now = Math.max(0, counts[i] - b0), den = Math.max(1, ref - b0);
+      if (now < Math.max(zone.length * 0.01, den * 0.04)) now = 0;   // 아주 작은 것은 남긴 음식으로 보지 않는다
+      var pct = Math.round(Math.min(1.5, now / den) * 100), over = pct > maxLeft;
+      if (over) fail = true;
+      dishes.push({ name: b.name, left: pct, over: over, box: b, color: COLORS[i % COLORS.length] });
+    });
+    var misplaced = out > model.outsideRef + 0.08;
+    return { verdict: fail ? 'F' : 'P', dishes: dishes, shift: shift, mask: m, misplaced: misplaced, outside: out, counts: counts };
+  }
+  // 사진 n장(간격 ms)을 평균한 RGBA — 카메라 잡음이 줄어 판정이 흔들리지 않는다
+  function grabAvg(video, w, n, ms) {
+    return new Promise(function (done) {
+      var acc = null, got = 0, last = null;
+      (function one() {
+        var r = grab(video, w); last = r;
+        if (!acc) acc = new Float32Array(r.data.length);
+        if (r.data.length === acc.length) { for (var i = 0; i < acc.length; i++) acc[i] += r.data[i]; got++; }
+        if (got < n) { setTimeout(one, ms); return; }
+        var d = new Uint8ClampedArray(acc.length); for (var j = 0; j < acc.length; j++) d[j] = Math.round(acc[j] / got);
+        done({ w: last.w, h: last.h, data: d });
+      })();
+    });
+  }
+  function frameDiff(a, b) {
+    if (!a || !b || a.length !== b.length) return 999;
+    var s = 0; for (var i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
+    return s / a.length;
+  }
+  function tinyGray(video) {
+    var r = grab(video, 64), n = r.w * r.h, g = new Float32Array(n);
+    for (var i = 0; i < n; i++) g[i] = 0.299 * r.data[i * 4] + 0.587 * r.data[i * 4 + 1] + 0.114 * r.data[i * 4 + 2];
+    return g;
+  }
+  // 저장용: 줄인 RGB를 base64로
+  function packImg(img) {
+    var n = img.w * img.h, bytes = new Uint8Array(n * 3), s = '';
+    for (var i = 0; i < n * 3; i++) bytes[i] = img.rgb[i];
+    for (var j = 0; j < bytes.length; j += 8192) s += String.fromCharCode.apply(null, bytes.subarray(j, j + 8192));
+    return { w: img.w, h: img.h, b64: btoa(s) };
+  }
+  function unpackImg(p) {
+    if (!p || !p.b64) return null;
+    var s = atob(p.b64), rgb = new Float32Array(s.length);
+    for (var i = 0; i < s.length; i++) rgb[i] = s.charCodeAt(i);
+    var img = { w: p.w, h: p.h, rgb: rgb };
+    finishPrep(img);
+    return img;
+  }
+
+  window.LunchCheckLab = { autoThreshold: autoThreshold, thresholdFor: thresholdFor, prep: prep, matchLight: matchLight, align: align, foodMask: foodMask, autoBoxes: autoBoxes, countIn: countIn, sensToT: sensToT, buildModel: buildModel, judgeImage: judgeImage, wallMap: wallMap };
+
+  // 판정 결과 문구 (P: 골고루 먹음, F: 더 먹고 와야 함)
+  var MSG = {
+    P: { emoji: '👍', line1: '퇴식구로 가세요', line2: '편식하지 않는 당신 최고! 😄', short: '퇴식' },
+    F: { emoji: '🥦', line1: '자리로 돌아가 좀 더 먹고 오세요!', line2: '편식은 좋지 않아요! 🥕', short: '더 먹기' },
+    R: { emoji: '🍽️', line1: '급식판을 다시 놓아 주세요', line2: '표시된 자리에 반듯하게 놓고 손을 빼 주세요', short: '다시 놓기' }   // 급식판이 엉뚱하게 놓임(판정 안 함)
+  };
+
+  var COLORS = ['#f59e0b', '#3b82f6', '#10b981', '#ec4899', '#8b5cf6', '#ef4444', '#14b8a6', '#a3a3a3'];
+
+  // ───────── 촬영 기기 (A) ─────────
+  var cam = {
+    stream: null, empty: null, ref: null, refShift: { dx: 0, dy: 0 }, refPreview: null,
+    boxes: [], refCounts: [], settings: { maxLeft: 30, sens: 5 }, model: null, clean: null, base: null,
+    running: false, busy: false, idle: null, prev: null, stillCount: 0, armed: true, loopTimer: null,
+    p: 0, f: 0
+  };
+
+  function camMsg(t) { var m = $('stageMsg'); m.textContent = t || ''; show(m, !!t); }
+
+  function startCamera(deviceId) {
+    if (cam.stream) { cam.stream.getTracks().forEach(function (t) { t.stop(); }); cam.stream = null; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      camFail('이 브라우저에서는 카메라를 쓸 수 없습니다.');
+      return Promise.resolve();
+    }
+    var c = { audio: false, video: { width: { ideal: 1280 }, height: { ideal: 720 } } };
+    if (deviceId) c.video.deviceId = { exact: deviceId };
+    else c.video.facingMode = { ideal: 'environment' };
+    camMsg('카메라를 켜는 중…');
+    return navigator.mediaDevices.getUserMedia(c).then(function (s) {
+      cam.stream = s;
+      var v = $('video'); v.srcObject = s;
+      return new Promise(function (ok) { v.onloadedmetadata = function () { v.play().catch(function () {}); ok(); }; });
+    }).then(function () {
+      camMsg('');
+      show($('camWarn'), false);
+      var v = $('video');
+      $('stage').style.aspectRatio = v.videoWidth + ' / ' + v.videoHeight;
+      var dev = cam.stream.getVideoTracks()[0].getSettings().deviceId;
+      if (dev) lsSet('camId', dev);
+      return listCameras(dev);
+    }).catch(function (e) {
+      var inFrame = window.top !== window.self;
+      var msg = '카메라를 켤 수 없습니다 (' + (e && e.name || e) + ').';
+      if (IS_GAS || (inFrame && e && (e.name === 'NotAllowedError' || e.name === 'SecurityError'))) {
+        camFailGas(msg);
+        return;
+      }
+      msg += ' 주소창 왼쪽의 자물쇠 아이콘(또는 카메라 아이콘)에서 카메라를 허용했는지 확인하세요.';
+      camFail(msg);
+    });
+  }
+  function camFail(msg) { camMsg('카메라 없음'); var w = $('camWarn'); w.textContent = msg; show(w, true); }
+  // 구글 웹앱 화면 안에서는 구글 정책으로 카메라를 쓸 수 없다. 카메라를 쓸 수 있는 촬영용 파일을 내려받게 한다.
+  function camFailGas(msg) {
+    camMsg('카메라 없음');
+    var w = $('camWarn');
+    w.innerHTML = '<b>구글 웹앱 화면 안에서는 카메라를 쓸 수 없습니다.</b> (' + esc(msg) + ')<br>' +
+      '<b>갤럭시·휴대폰</b>은 [촬영 주소 열기]를, <b>크롬북</b>은 [카메라용 파일 받기]로 받은 파일을 파일 앱(다운로드 폴더)에서 열어 쓰세요. ' +
+      '웹앱 주소와 방 코드가 이미 들어 있어 그대로 B로 결과가 전달됩니다.' +
+      '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><a class="btn primary" id="camPageBtn" target="_blank" rel="noopener" style="text-decoration:none;pointer-events:none;opacity:.5">촬영 주소 열기 (갤럭시·휴대폰)</a>' +
+      '<button class="btn" type="button" id="dlCamBtn">카메라용 파일 받기 (크롬북)</button></div>';
+    show(w, true);
+    // 촬영 주소는 진짜 링크(<a>)로 둔다: 서버 답을 기다린 뒤 window.open 하면 휴대폰이 새 창을 막을 수 있음
+    google.script.run.withSuccessHandler(function (url) {
+      url = String(url || '').replace(/\/a\/macros\/[^\/]+\/s\//, '/macros/s/');
+      if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return;
+      var a = $('camPageBtn'); if (!a) return;
+      a.href = CAMERA_PAGE + '#api=' + encodeURIComponent(url) + '&mode=camera&room=' + encodeURIComponent(state.room);
+      a.style.pointerEvents = ''; a.style.opacity = '';
+    }).getAppUrl();
+    $('dlCamBtn').onclick = function () {
+      var btn = this; btn.disabled = true;
+      google.script.run.withSuccessHandler(function (url) {
+        btn.disabled = false;
+        url = String(url || '').replace(/\/a\/macros\/[^\/]+\/s\//, '/macros/s/');
+        if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { uiAlert('웹앱 주소를 확인할 수 없습니다. 배포된 /exec 주소로 열었는지 확인해 주세요.'); return; }
+        var dl = url + '?download=camera&room=' + encodeURIComponent(state.room) + (BAKED.t ? '&t=' + encodeURIComponent(BAKED.t) : '');   // 출입증(2026-12-07)
+        var win = null;
+        try { win = window.open(dl, '_blank'); } catch (e) {}
+        if (!win) { try { window.top.location.href = dl; } catch (e) { window.location.href = dl; } }
+      }).withFailureHandler(function () { btn.disabled = false; uiAlert('서버에 연결하지 못했습니다.'); }).getAppUrl();
+    };
+  }
+  function listCameras(current) {
+    return navigator.mediaDevices.enumerateDevices().then(function (list) {
+      var sel = $('camSelect'), cams = list.filter(function (d) { return d.kind === 'videoinput'; });
+      sel.innerHTML = cams.map(function (d, i) {
+        return '<option value="' + esc(d.deviceId) + '"' + (d.deviceId === current ? ' selected' : '') + '>' + esc(d.label || ('카메라 ' + (i + 1))) + '</option>';
+      }).join('');
+    });
+  }
+
+  function videoReady() { var v = $('video'); return v.videoWidth > 0 && cam.stream; }
+
+  function saveCam() {
+    lsSet('settings', cam.settings);
+    lsSet('boxes', { day: today(), boxes: cam.boxes.map(function (b) { return { x: b.x, y: b.y, w: b.w, h: b.h, name: b.name }; }) });
+  }
+  function loadCam() {
+    var s = lsGet('settings', null); if (s) { cam.settings.maxLeft = +s.maxLeft || 30; cam.settings.sens = +s.sens || 5; }
+    cam.empty = unpackImg(lsGet('empty', null));
+    var r = lsGet('ref', null);
+    if (r && r.day === today() && cam.empty) {
+      cam.ref = unpackImg(r.img);
+      if (cam.ref && (cam.ref.w !== cam.empty.w || cam.ref.h !== cam.empty.h)) cam.ref = null;
+      cam.refPreview = r.preview || null;
+      var bx = lsGet('boxes', null);
+      if (cam.ref && bx && bx.day === today()) cam.boxes = bx.boxes || [];
+    } else if (r) { lsDel('ref'); lsDel('boxes'); }
+    if (cam.ref) cam.refShift = align(cam.ref, cam.empty);
+    var cl = lsGet('clean', null);   // 다 먹은 급식판(오늘)
+    if (cl && cl.day === today() && cam.empty) { cam.clean = unpackImg(cl.img); if (cam.clean && (cam.clean.w !== cam.empty.w || cam.clean.h !== cam.empty.h)) cam.clean = null; }
+    else if (cl) lsDel('clean');
+  }
+
+  function refMask() {
+    if (!cam.empty || !cam.ref) return null;
+    var r = matchLight(cam.ref, cam.empty, cam.refShift);
+    cam.autoT = autoThreshold(r, cam.refShift, cam.empty);
+    return foodMask(r, cam.refShift, cam.empty, thresholdFor(cam.autoT, cam.settings.sens));
+  }
+  // 판정 준비(칸 바닥·배식 음식 색·배식 때 양)를 다시 만든다. 칸·사진·민감도가 바뀔 때마다
+  function recount() {
+    cam.refCounts = []; cam.model = null; cam.base = null; cam.zoneSizes = [];
+    if (!cam.empty || !cam.ref) return;
+    var r = matchLight(cam.ref, cam.empty, cam.refShift);
+    cam.autoT = autoThreshold(r, cam.refShift, cam.empty);
+    cam.model = buildModel(cam.empty, cam.ref, cam.refShift, cam.boxes, thresholdFor(cam.autoT, cam.settings.sens));
+    cam.refCounts = cam.model.refCounts;
+    cam.zoneSizes = cam.model.zones.map(function (z) { return z.length; });
+    cam.refMaskCache = cam.model.rawMask;
+    // 다 먹은 급식판에서 칸마다 잡히는 것(자국) = 빼 줄 양
+    if (cam.clean) { var j = judgeImage(cam.empty, cam.model, cam.boxes, cam.clean, cam.settings.maxLeft, null); if (j) cam.base = j.counts; }
+  }
+
+  function previewDataUrl(video, w) {
+    var vw = video.videoWidth, vh = video.videoHeight, c = document.createElement('canvas');
+    c.width = w; c.height = Math.round(w * vh / vw);
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    var u = c.toDataURL('image/jpeg', 0.75); c.width = 0; return u;
+  }
+
+  function shootEmpty() {
+    if (!videoReady()) return;
+    return grabAvg($('video'), AW, 3, 120).then(function (raw) { shootEmpty2(prep(raw)); });
+  }
+  function shootEmpty2(img) {
+    cam.empty = img;
+    lsSet('empty', packImg(cam.empty));
+    if (cam.ref && (cam.ref.w !== cam.empty.w || cam.ref.h !== cam.empty.h)) { cam.ref = null; cam.boxes = []; lsDel('ref'); }
+    if (cam.clean && (cam.clean.w !== cam.empty.w || cam.clean.h !== cam.empty.h)) { cam.clean = null; lsDel('clean'); }
+    if (cam.ref) cam.refShift = align(cam.ref, cam.empty);
+    recount(); renderSetup();
+  }
+  function shootRef() {
+    if (!videoReady()) return;
+    if (!cam.empty) { uiAlert('먼저 ② 빈 급식판을 찍어 주세요.'); return; }
+    var v = $('video');
+    return grabAvg(v, AW, 3, 120).then(function (raw) { shootRef2(v, prep(raw)); });
+  }
+  function shootRef2(v, img) {
+    if (img.w !== cam.empty.w || img.h !== cam.empty.h) { uiAlert('카메라 화면 비율이 바뀌었습니다. 빈 급식판을 다시 찍어 주세요.'); return; }
+    cam.ref = img;
+    cam.refPreview = previewDataUrl(v, 640);
+    cam.refShift = align(img, cam.empty);
+    lsSet('ref', { day: today(), img: packImg(img), preview: cam.refPreview });
+    findBoxes();
+  }
+  function findBoxes() {
+    var m = refMask(); if (!m) return;
+    var w = cam.empty.w, h = cam.empty.h;
+    var found = autoBoxes(m, w, h, cam.empty);
+    cam.boxes = found.map(function (b, i) { return { x: b.x, y: b.y, w: b.w, h: b.h, name: '칸' + (i + 1) }; });
+    recount(); saveCam(); renderSetup();
+  }
+
+  // 다 먹은 급식판(자국 기준) 찍기
+  function shootClean() {
+    if (!videoReady() || !cam.model) return;
+    return grabAvg($('video'), AW, 3, 120).then(function (raw) {
+      var img = prep(raw);
+      if (img.w !== cam.empty.w || img.h !== cam.empty.h) { uiAlert('카메라 화면 비율이 바뀌었습니다. 빈 급식판을 다시 찍어 주세요.'); return; }
+      cam.clean = img; lsSet('clean', { day: today(), img: packImg(img) });
+      recount(); renderSetup();
+      var j = judgeImage(cam.empty, cam.model, cam.boxes, img, cam.settings.maxLeft, null);
+      if (j && j.misplaced) uiAlert('급식판이 표시된 자리에서 많이 벗어난 것 같습니다. 같은 자리에 놓고 다시 찍어 주세요.');
+    });
+  }
+  // 시험 판정: B로 보내지 않고 A 화면에 결과를 8초 보여 준다(판정 기준을 맞출 때)
+  function testJudge() {
+    if (!videoReady() || !cam.model || cam.busy) return;
+    cam.busy = true; setupView = 'live'; renderSetup();
+    judgeFrame().then(function (res) {
+      cam.busy = false;
+      if (!res) { uiAlert('카메라 화면 비율이 바뀌었습니다. 빈 급식판을 다시 찍어 주세요.'); return; }
+      showResultOnStage(res, 8000);
+      flashText(res.misplaced ? '급식판이 자리에서 벗어났습니다(실제 판정이면 「다시 놓기」)' : (res.verdict === 'P' ? '시험 판정: 퇴식(P)' : '시험 판정: 더 먹기(F)'));
+    });
+  }
+
+  var setupView = 'live'; // live | ref
+  function renderSetup() {
+    var es = $('emptyState'), rs = $('refState');
+    es.textContent = cam.empty ? '✓ 완료' : '필요'; es.className = cam.empty ? 'ok' : 'todo';
+    rs.textContent = cam.ref ? '✓ 칸 ' + cam.boxes.length + '개' : '필요'; rs.className = cam.ref ? 'ok' : 'todo';
+    $('shootRefBtn').disabled = !cam.empty;
+    $('autoBoxBtn').disabled = !cam.ref;
+    var cs = $('cleanState'); cs.textContent = cam.clean ? '✓ 완료' : '선택'; cs.className = cam.clean ? 'ok' : 'todo';
+    $('shootCleanBtn').disabled = !(cam.empty && cam.ref && cam.boxes.length); show($('delCleanBtn'), !!cam.clean);
+    $('testJudgeBtn').disabled = !(cam.empty && cam.ref && cam.boxes.length);
+    $('startRunBtn').disabled = !(cam.empty && cam.ref && cam.boxes.length);
+    $('maxLeft').value = cam.settings.maxLeft; $('maxLeftVal').textContent = cam.settings.maxLeft + '%';
+    $('sens').value = cam.settings.sens; $('sensVal').textContent = cam.settings.sens;
+
+    var list = $('dishList');
+    list.innerHTML = cam.boxes.map(function (b, i) {
+      var area = cam.zoneSizes[i] || 0;   // 칸 바닥 넓이
+      var pct = cam.refCounts[i] != null && area ? Math.round(100 * cam.refCounts[i] / area) : 0;
+      return '<div class="dish-item"><span class="sw" style="background:' + COLORS[i % COLORS.length] + '"></span>' +
+        '<input type="text" maxlength="12" data-i="' + i + '" value="' + esc(b.name) + '">' +
+        '<span class="amt" title="칸 바닥에서 음식으로 보이는 부분">' + (pct < 5 ? '판정 안 함' : '음식 ' + pct + '%') + '</span>' +
+        '<button class="btn small" type="button" data-del="' + i + '">삭제</button></div>';
+    }).join('') + (cam.ref ? '<span class="hint" style="font-size:11.5px;color:#7a8a9a">칸 이름(밥, 국, 김치…)을 바꿀 수 있습니다. 음식이 거의 없는 칸은 판정에서 빠집니다. 기준 사진 위를 손가락이나 마우스로 끌어 칸을 추가·이동·크기 조절할 수 있습니다.</span>' : '');
+    Array.prototype.forEach.call(list.querySelectorAll('input[data-i]'), function (inp) {
+      inp.oninput = function () { cam.boxes[+inp.dataset.i].name = inp.value.trim() || ('칸' + (+inp.dataset.i + 1)); saveCam(); };
+    });
+    Array.prototype.forEach.call(list.querySelectorAll('[data-del]'), function (bt) {
+      bt.onclick = function () { cam.boxes.splice(+bt.dataset.del, 1); recount(); saveCam(); renderSetup(); };
+    });
+
+    if (!cam.ref && setupView === 'ref') setupView = 'live';
+    show($('showRefBtn'), !!cam.ref && setupView === 'live');
+    show($('showLiveBtn'), setupView === 'ref');
+    $('setupBarText').textContent = setupView === 'ref' ? '기준 사진: 분홍색이 음식으로 찾은 곳입니다. 빈 곳을 끌면 새 칸, 칸 안을 끌면 옮기기, 칸 오른쪽 아래 흰 네모를 끌면 크기 조절.' :
+      (cam.empty ? '' : '카메라 위치를 정한 뒤 빈 급식판부터 찍으세요.');
+    show($('setupCanvas'), setupView === 'ref');
+    show($('video'), setupView === 'live');
+    if (setupView === 'ref') drawSetupCanvas();
+  }
+
+  var refImgEl = null;
+  function drawSetupCanvas(drag) {
+    var c = $('setupCanvas'), e = cam.empty; if (!e || !cam.ref) return;
+    var W = 960, H = Math.round(W * e.h / e.w); c.width = W; c.height = H;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    // 칸 좌표(빈 급식판 기준)를 배식 사진 위치로 옮겨 그린다
+    var ox = cam.refShift.dx / e.w * W, oy = cam.refShift.dy / e.h * H;
+    function paint() {
+      if (refImgEl && refImgEl.complete && refImgEl.naturalWidth) ctx.drawImage(refImgEl, 0, 0, W, H);
+      var m = cam.refMaskCache;
+      if (m) {
+        ctx.fillStyle = 'rgba(255, 64, 160, .35)';
+        var sx = W / e.w, sy = H / e.h;
+        var fm = mapper(cam.refShift, e.w, e.h);
+        for (var y = 0; y < e.h; y++) for (var x = 0; x < e.w; x++) {
+          if (!m[y * e.w + x]) continue; var q = fm(x, y); if (q < 0) continue;
+          ctx.fillRect((q % e.w) * sx, Math.floor(q / e.w) * sy, sx + 0.5, sy + 0.5);
+        }
+      }
+      cam.boxes.forEach(function (b, i) {
+        var col = COLORS[i % COLORS.length];
+        ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.strokeRect(b.x * W + ox, b.y * H + oy, b.w * W, b.h * H);
+        ctx.fillStyle = col; ctx.font = '900 22px "Noto Sans KR", sans-serif';
+        ctx.fillText(b.name, b.x * W + ox + 6, b.y * H + oy + 26);
+        // 오른쪽 아래 모서리 손잡이: 끌면 크기 조절
+        ctx.fillStyle = '#fff'; ctx.fillRect((b.x + b.w) * W + ox - 14, (b.y + b.h) * H + oy - 14, 14, 14);
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect((b.x + b.w) * W + ox - 14, (b.y + b.h) * H + oy - 14, 14, 14);
+      });
+      if (drag) { ctx.setLineDash([8, 6]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(drag.x, drag.y, drag.w, drag.h); ctx.setLineDash([]); }
+    }
+    if (cam.refPreview && (!refImgEl || refImgEl.src !== cam.refPreview)) {
+      refImgEl = new Image(); refImgEl.onload = function () { drawSetupCanvas(drag); }; refImgEl.src = cam.refPreview;
+    }
+    paint();
+  }
+  // 기준 사진 위를 끌기: 빈 곳 → 새 칸, 칸 안 → 옮기기, 칸 오른쪽 아래 모서리 → 크기 조절
+  (function () {
+    var c = $('setupCanvas'), drag = null;
+    function pos(ev) {
+      var r = c.getBoundingClientRect(), W = c.width, H = c.height;
+      // object-fit: contain 여백 보정
+      var scale = Math.min(r.width / W, r.height / H), dw = W * scale, dh = H * scale;
+      var x = (ev.clientX - r.left - (r.width - dw) / 2) / scale, y = (ev.clientY - r.top - (r.height - dh) / 2) / scale;
+      return { x: Math.max(0, Math.min(W, x)), y: Math.max(0, Math.min(H, y)), scale: scale };
+    }
+    function offs() { var e = cam.empty, W = c.width, H = c.height; return { ox: cam.refShift.dx / e.w * W, oy: cam.refShift.dy / e.h * H, W: W, H: H }; }
+    function hit(p) {
+      var o = offs(), grip = Math.max(22, 30 / (p.scale || 1));
+      for (var i = cam.boxes.length - 1; i >= 0; i--) {
+        var b = cam.boxes[i], x0 = b.x * o.W + o.ox, y0 = b.y * o.H + o.oy, x1 = x0 + b.w * o.W, y1 = y0 + b.h * o.H;
+        if (Math.abs(p.x - x1) <= grip && Math.abs(p.y - y1) <= grip) return { i: i, kind: 'resize' };
+        if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) return { i: i, kind: 'move' };
+      }
+      return null;
+    }
+    c.addEventListener('pointerdown', function (ev) {
+      if (!cam.empty || !cam.ref) return;
+      ev.preventDefault();
+      var p = pos(ev), h = hit(p);
+      drag = { start: p, hit: h, orig: h ? Object.assign({}, cam.boxes[h.i]) : null };
+      try { c.setPointerCapture(ev.pointerId); } catch (e) {}
+    });
+    c.addEventListener('pointermove', function (ev) {
+      var p = pos(ev);
+      if (!drag) { var h = hit(p); c.style.cursor = !h ? 'crosshair' : h.kind === 'resize' ? 'nwse-resize' : 'move'; return; }
+      ev.preventDefault();
+      var s = drag.start, o = offs();
+      if (!drag.hit) {
+        drawSetupCanvas({ x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) });
+        return;
+      }
+      var b = cam.boxes[drag.hit.i], g = drag.orig, dx = (p.x - s.x) / o.W, dy = (p.y - s.y) / o.H;
+      if (drag.hit.kind === 'move') { b.x = g.x + dx; b.y = g.y + dy; }
+      else { b.w = Math.max(0.03, g.w + dx); b.h = Math.max(0.03, g.h + dy); }
+      drawSetupCanvas();
+    });
+    function end(ev, cancel) {
+      if (!drag) return;
+      var d = drag; drag = null;
+      if (d.hit) { if (cancel) Object.assign(cam.boxes[d.hit.i], d.orig); recount(); saveCam(); renderSetup(); return; }
+      if (cancel) { drawSetupCanvas(); return; }
+      var p = pos(ev), s = d.start, o = offs();
+      var x0 = Math.min(s.x, p.x), y0 = Math.min(s.y, p.y), w = Math.abs(p.x - s.x), h = Math.abs(p.y - s.y);
+      if (w < 20 || h < 20) { drawSetupCanvas(); return; }
+      cam.boxes.push({ x: (x0 - o.ox) / o.W, y: (y0 - o.oy) / o.H, w: w / o.W, h: h / o.H, name: '칸' + (cam.boxes.length + 1) });
+      recount(); saveCam(); renderSetup();
+    }
+    c.addEventListener('pointerup', function (ev) { end(ev, false); });
+    c.addEventListener('pointercancel', function (ev) { end(ev, true); });
+  })();
+
+  // 판정: 사진 3장을 겹쳐 찍어 잡음을 줄인 뒤 judgeImage
+  function judgeFrame() {
+    return grabAvg($('video'), AW, 3, 100).then(function (raw) {
+      if (!cam.model) recount();
+      var res = judgeImage(cam.empty, cam.model, cam.boxes, prep(raw), cam.settings.maxLeft, cam.base);
+      if (res && res.misplaced) res.verdict = 'R';
+      return res;
+    });
+  }
+
+  var resultTimer = null;
+  function showResultOnStage(res, ms) {
+    var c = $('resultLayer'), v = $('video'), e = cam.empty;
+    var W = 960, H = Math.round(W * v.videoHeight / v.videoWidth);
+    c.width = W; c.height = H;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(v, 0, 0, W, H);
+    var ox = res.shift.dx / e.w * W, oy = res.shift.dy / e.h * H, sx = W / e.w, sy = H / e.h;
+    ctx.fillStyle = 'rgba(255, 64, 160, .35)';
+    var fm = mapper(res.shift, e.w, e.h);
+    res.dishes.forEach(function (d) {
+      var p = boxPx(d.box, e.w, e.h);
+      for (var y = p.y0; y < p.y1; y++) for (var x = p.x0; x < p.x1; x++) {
+        if (!res.mask[y * e.w + x]) continue; var q = fm(x, y); if (q < 0) continue;
+        ctx.fillRect((q % e.w) * sx, Math.floor(q / e.w) * sy, sx + 0.5, sy + 0.5);
+      }
+    });
+    res.dishes.forEach(function (d) {
+      var b = d.box;
+      ctx.strokeStyle = d.over ? '#ef4444' : '#22c55e'; ctx.lineWidth = 5;
+      ctx.strokeRect(b.x * W + ox, b.y * H + oy, b.w * W, b.h * H);
+      var label = d.name + ' ' + d.left + '%';
+      ctx.font = '900 24px "Noto Sans KR", sans-serif';
+      var tw = ctx.measureText(label).width;
+      ctx.fillStyle = d.over ? '#ef4444' : '#16a34a';
+      ctx.fillRect(b.x * W + ox, b.y * H + oy, tw + 14, 32);
+      ctx.fillStyle = '#fff'; ctx.fillText(label, b.x * W + ox + 7, b.y * H + oy + 25);
+    });
+    ctx.font = '110px sans-serif';
+    ctx.fillText(MSG[res.verdict].emoji, W - 140, 120);
+    show(c, true);
+    clearTimeout(resultTimer);
+    // 사진은 2초 뒤 화면에서 지우고 남기지 않는다
+    resultTimer = setTimeout(clearResultLayer, ms || 2000);
+  }
+  function clearResultLayer() {
+    var c = $('resultLayer'); var ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+    c.width = 0; c.height = 0;
+  }
+
+  function shootAndJudge() {
+    if (!cam.running || cam.busy || !videoReady()) return;
+    if (cam.idle && frameDiff(tinyGray($('video')), cam.idle) < 6) {
+      flashText('급식판이 보이지 않습니다'); return;
+    }
+    cam.busy = true;
+    judgeFrame().then(function (res) {
+      if (!res) { cam.busy = false; flashText('카메라 화면 비율이 바뀌었습니다. 준비 화면에서 다시 찍어 주세요.'); return; }
+      showResultOnStage(res);
+      res.mask = null;
+      if (res.verdict === 'P') cam.p++; else if (res.verdict === 'F') cam.f++;
+      else { cam.armed = true; flashText(MSG.R.line1); }   // 다시 놓으면 자동 촬영이 다시 찍는다
+      $('lastVerdict').innerHTML = '<span class="verdict-mini ' + res.verdict + '">' + MSG[res.verdict].emoji + ' ' + MSG[res.verdict].short + '</span>';
+      $('camCounts').textContent = '퇴식 ' + cam.p + ' · 더 먹기 ' + cam.f;
+      var item = {
+        verdict: res.verdict,
+        dishes: res.verdict === 'R' ? [] : res.dishes.map(function (d) { return { name: d.name, left: d.left, over: d.over }; }),
+        limit: cam.settings.maxLeft,
+        student: null // 추후 개인 QR을 쓰면 학생 식별값을 넣는다
+      };
+      Relay.push(item).then(function (r) { netOk(!!(r && r.ok)); }).catch(function () { netOk(false); flashText('B로 보내지 못했습니다. 와이파이를 확인하세요.'); });
+      setTimeout(function () { cam.busy = false; }, 900);
+    }).catch(function () { cam.busy = false; });
+  }
+  var flashTimer = null;
+  function flashText(t) { camMsg(t); clearTimeout(flashTimer); flashTimer = setTimeout(function () { camMsg(''); }, 1800); }
+
+  // 자동 촬영: 빈 자리 화면과 달라지고(급식판 놓임) 1초쯤 멈춰 있으면 찍는다. 급식판을 치울 때까지 다시 찍지 않는다.
+  function loop() {
+    if (!cam.running) return;
+    if (videoReady()) {
+      var g = tinyGray($('video'));
+      var present = cam.idle ? frameDiff(g, cam.idle) > 10 : true;
+      var still = frameDiff(g, cam.prev) < 3.5;
+      cam.prev = g;
+      if (!present) { cam.armed = true; cam.stillCount = 0; }
+      else if (still) cam.stillCount++; else cam.stillCount = 0;
+      if ($('autoShoot').checked && present && cam.armed && cam.stillCount >= 6 && !cam.busy) {
+        cam.armed = false; cam.stillCount = 0; shootAndJudge();
+      }
+    }
+    cam.loopTimer = setTimeout(loop, 170);
+  }
+  function rememberIdle() {
+    if (!videoReady()) return;
+    cam.idle = tinyGray($('video')); cam.armed = true;
+    lsSet('idle', Array.prototype.map.call(cam.idle, function (v) { return Math.round(v); }));
+    flashText('빈 자리 화면을 기억했습니다');
+  }
+
+  function drawGhost() {
+    var c = $('ghost'), on = $('ghostToggle').checked && cam.refPreview;
+    show(c, !!on); if (!on) return;
+    var img = new Image(); img.onload = function () { c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); }; img.src = cam.refPreview;
+  }
+
+  function startRun() {
+    cam.running = true; setupView = 'live';
+    show($('setupPanel'), false); show($('runPanel'), true);
+    show($('setupBar'), false); show($('runBar'), true);
+    show($('setupCanvas'), false); show($('video'), true);
+    recount();
+    // 빈 자리 화면은 한 번 기억하면 계속 쓴다(카메라를 옮겼으면 '빈 자리 다시 기억'). 크기가 다르면(카메라 바뀜) 다시 묻는다.
+    var saved = lsGet('idle', null), cur = videoReady() ? tinyGray($('video')) : null;
+    if (saved && cur && saved.length === cur.length) { cam.idle = Float32Array.from(saved); cam.armed = true; }
+    else { cam.idle = null; uiConfirm('카메라 아래(급식판 놓는 자리)가 비어 있나요?\n[확인]을 누르면 지금 화면을 빈 자리로 기억합니다. 자동 촬영에 쓰이며, 다음부터는 다시 묻지 않습니다.').then(function (ok) { if (ok && cam.running) rememberIdle(); }); }
+    drawGhost(); loop();
+  }
+  function stopRun() {
+    cam.running = false; clearTimeout(cam.loopTimer);
+    show($('setupPanel'), true); show($('runPanel'), false);
+    show($('setupBar'), true); show($('runBar'), false); show($('ghost'), false);
+    clearResultLayer(); renderSetup();
+  }
+
+  // 화면 꺼짐 막기(2026-12-11): 갤럭시·크롬북은 손대지 않으면 화면이 꺼져 카메라·결과 화면이 멈춘다. https·파일로 연 화면에서만 됨
+  var wake = { lock: null, on: false };
+  function keepAwake() {
+    wake.on = true;
+    if (!navigator.wakeLock || wake.lock || document.visibilityState !== 'visible') return;
+    navigator.wakeLock.request('screen').then(function (l) { wake.lock = l; l.addEventListener('release', function () { wake.lock = null; }); }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (wake.on && document.visibilityState === 'visible') keepAwake(); });
+
+  function initCamera() {
+    show($('camView'), true);
+    keepAwake();
+    setHeader(headerFor('📷 촬영 기기 (A)')); bindHomeLink();
+    loadCam(); recount(); renderSetup();
+    startCamera(lsGet('camId', '')).then(function () { if (!cam.stream && lsGet('camId', '')) { lsDel('camId'); return startCamera(''); } });
+    $('camSelect').onchange = function () { startCamera(this.value); };
+    $('shootEmptyBtn').onclick = shootEmpty;
+    $('shootCleanBtn').onclick = shootClean;
+    $('testJudgeBtn').onclick = testJudge;
+    $('delCleanBtn').onclick = function () { cam.clean = null; lsDel('clean'); recount(); renderSetup(); };
+    $('shootRefBtn').onclick = function () { Promise.resolve(shootRef()).then(function () { setupView = cam.ref ? 'ref' : 'live'; renderSetup(); }); };
+    $('autoBoxBtn').onclick = function () { findBoxes(); setupView = 'ref'; renderSetup(); };
+    $('showRefBtn').onclick = function () { setupView = 'ref'; renderSetup(); };
+    $('showLiveBtn').onclick = function () { setupView = 'live'; renderSetup(); };
+    $('maxLeft').oninput = function () { cam.settings.maxLeft = +this.value; saveCam(); renderSetup(); };
+    $('sens').oninput = function () { cam.settings.sens = +this.value; recount(); saveCam(); renderSetup(); };
+    $('startRunBtn').onclick = startRun;
+    $('backSetupBtn').onclick = stopRun;
+    $('shootBtn').onclick = shootAndJudge;
+    $('idleBtn').onclick = rememberIdle;
+    $('ghostToggle').checked = !!lsGet('ghost', false);
+    $('ghostToggle').onchange = function () { lsSet('ghost', this.checked); drawGhost(); };
+    $('autoShoot').checked = !!lsGet('auto', false);
+    $('autoShoot').onchange = function () { lsSet('auto', this.checked); };
+    document.addEventListener('keydown', function (ev) {
+      if (!cam.running) return;
+      if ((ev.code === 'Space' || ev.code === 'Enter') && !isTextField(document.activeElement)) { ev.preventDefault(); shootAndJudge(); }
+    });
+  }
+
+  function isTextField(el) {
+    if (!el) return false;
+    if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+    return el.tagName === 'INPUT' && !/^(checkbox|radio|range|button)$/.test(el.type);
+  }
+
+  // ───────── 결과 화면 (B) ─────────
+  var disp = { since: -1, epoch: null, p: 0, f: 0, recent: [], audio: null, staleTimer: null, fails: 0 };
+
+  // 소리(선생님 2026-12-09 「소리도 추가」): 효과음은 파일 없이 브라우저에서 만든다.
+  // P: 「딩동댕동」 올라가는 실로폰 소리, F: 「띵-똥」 부드럽게 내려가는 두 음(꾸중 같지 않게), R: 「똑똑」.
+  // 음성 안내: 효과음 뒤에 첫 줄 문구를 한국어로 읽어 준다(크롬북 내장 음성).
+  var NOTE = { C4: 261.6, D4: 293.7, E4: 329.6, G4: 392.0, A4: 440.0, C5: 523.3, E5: 659.3, G5: 784.0, C6: 1046.5 };
+  var SOUNDS = {
+    P: [['C5', 0, .35], ['E5', .11, .35], ['G5', .22, .35], ['C6', .33, .7]],
+    F: [['G4', 0, .45], ['D4', .3, .7]],
+    R: [['A4', 0, .18], ['A4', .22, .25]]
+  };
+  function chime(kind) {
+    var ac = disp.audio; if (!ac) return 0;
+    if (ac.state === 'suspended') ac.resume();
+    var t = ac.currentTime + 0.03, end = 0, master = ac.createGain();
+    master.gain.value = 0.32; master.connect(ac.destination);
+    (SOUNDS[kind] || []).forEach(function (n) {
+      var f = NOTE[n[0]], st = t + n[1], len = n[2];
+      [[1, 1, 'sine'], [2, .25, 'sine'], [3, .08, 'triangle']].forEach(function (h) {   // 맑은 실로폰 느낌(배음 조금)
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = kind === 'F' ? 'triangle' : h[2]; o.frequency.value = f * h[0];
+        g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(h[1], st + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, st + len);
+        o.connect(g); g.connect(master); o.start(st); o.stop(st + len + 0.05);
+      });
+      end = Math.max(end, n[1] + len);
+    });
+    return end;
+  }
+  function speak(text, delay) {
+    if (!$('voiceToggle').checked || !window.speechSynthesis || !text) return;
+    try { speechSynthesis.cancel(); } catch (e) {}
+    setTimeout(function () {
+      var u = new SpeechSynthesisUtterance(text.replace(/[!~]/g, '')); u.lang = 'ko-KR'; u.rate = 1.05; u.pitch = 1.1;
+      var ko = (speechSynthesis.getVoices() || []).filter(function (v) { return /^ko/i.test(v.lang); })[0]; if (ko) u.voice = ko;
+      speechSynthesis.speak(u);
+    }, Math.round((delay || 0) * 1000));
+  }
+  function beep(kind) {
+    var len = $('soundToggle').checked ? chime(kind) : 0;
+    speak(MSG[kind] && MSG[kind].line1, len ? len - 0.2 : 0);
+  }
+  function showItem(it) {
+    var main = $('dispMain');
+    var v = it.verdict === 'P' || it.verdict === 'R' ? it.verdict : 'F';
+    main.className = 'disp-main'; void main.offsetWidth;   // 효과를 처음부터 다시
+    main.className = 'disp-main fx ' + v;
+    confetti(v === 'P' ? 70 : 0);
+    var msg = MSG[v];
+    $('dispVerdict').textContent = msg.emoji;
+    $('dispLabel').textContent = msg.line1;
+    $('dispSub').textContent = msg.line2;
+    $('dispDishes').innerHTML = (it.dishes || []).map(function (d) {
+      return '<span class="disp-dish' + (d.over ? ' over' : '') + '">' + esc(d.name) + ' ' + (+d.left || 0) + '%</span>';
+    }).join('');
+    $('dispTime').textContent = '';   // 시각·「%까지 남겨도 통과」 줄은 보이지 않음(선생님 2026-12-09)
+    clearTimeout(disp.staleTimer);
+    disp.staleTimer = setTimeout(function () { main.classList.add('dim'); }, 2000); // 2초 뒤 글씨만 살짝 어둡게
+    if (v === 'R') { clearTimeout(disp.staleTimer); beep('R'); return; }   // 다시 놓기: 세지 않음, 계속 밝게
+    if (it.verdict === 'P') disp.p++; else disp.f++;
+    $('cntP').textContent = disp.p; $('cntF').textContent = disp.f;
+    disp.recent.unshift(it.verdict === 'P' ? 'P' : 'F'); disp.recent = disp.recent.slice(0, 12);
+    $('recent').innerHTML = disp.recent.map(function (v) { return '<span class="' + v + '" title="' + MSG[v].short + '">' + (v === 'P' ? '✓' : '↩') + '</span>'; }).join('');
+    beep(v);
+  }
+  // P일 때 가운데에서 꽃가루가 조금 터진다(약 2.6초). n=0 이면 지우기만
+  var fxRaf = 0;
+  function confetti(n) {
+    var cv = $('dispFx'), ctx = cv.getContext('2d'), r = cv.getBoundingClientRect(), parts = [];
+    cancelAnimationFrame(fxRaf); cv.width = r.width; cv.height = r.height;
+    if (!n || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    var cols = ['#fde047', '#f472b6', '#60a5fa', '#a78bfa', '#fb923c', '#ffffff', '#4ade80'];
+    for (var i = 0; i < n; i++) parts.push({ x: cv.width / 2 + (Math.random() - .5) * 100, y: cv.height * .45, vx: (Math.random() - .5) * 14, vy: -(6 + Math.random() * 9),
+      s: 6 + Math.random() * 8, a: Math.random() * 6, va: (Math.random() - .5) * .4, c: cols[i % cols.length] });
+    var t0 = performance.now();
+    (function step(t) {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      var al = Math.max(0, 1 - (t - t0) / 2600);
+      parts.forEach(function (p) {
+        p.vy += 0.35; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+        ctx.save(); ctx.globalAlpha = al; ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+      });
+      if (al > 0) fxRaf = requestAnimationFrame(step); else ctx.clearRect(0, 0, cv.width, cv.height);
+    })(t0);
+  }
+  function pollOnce() {
+    Relay.poll(disp.since < 0 ? 0 : disp.since).then(function (r) {
+      disp.fails = 0; netOk(true);
+      if (!r || !r.ok) return;
+      // 처음 연결할 때는 지난 결과를 보여 주지 않는다. 서버 기록이 새로 시작되면(epoch 바뀜) 처음부터 받는다.
+      if (disp.since < 0 || disp.epoch !== r.epoch) {
+        var first = disp.since < 0;
+        disp.epoch = r.epoch;
+        if (first) { disp.since = r.last || 0; return; }
+        disp.since = 0;
+      }
+      var items = (r.items || []).filter(function (i) { return i.seq > disp.since; });
+      if (!items.length) return;
+      disp.since = items[items.length - 1].seq;
+      showItem(items[items.length - 1]);
+    }).catch(function () { disp.fails++; if (disp.fails >= 2) netOk(false); })
+      .then(function () { setTimeout(pollOnce, Relay.kind() === 'local' ? 500 : 1500); });
+  }
+  function initDisplay() {
+    show($('dispView'), true);
+    setHeader(headerFor('📺 결과 화면 (B)')); bindHomeLink();
+    ['soundToggle', 'voiceToggle'].forEach(function (id) {   // 효과음·음성 안내 켜기/끄기 기억
+      var el = $(id), v = lsGet(id, null); if (v != null) el.checked = !!v;
+      el.onchange = function () { lsSet(id, el.checked); if (!el.checked && id === 'voiceToggle' && window.speechSynthesis) speechSynthesis.cancel(); };
+    });
+    $('startDispBtn').onclick = function () {
+      try { disp.audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+      try { if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } } catch (e) {}   // 음성 안내 준비(버튼을 누를 때 열어 둠)
+      show($('startCover'), false);
+      keepAwake();
+      pollOnce();
+    };
+    $('fullBtn').onclick = function () {
+      var el = document.documentElement;
+      if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+    };
+  }
+
+  // ───────── 시작 ─────────
+  function initHome() {
+    show($('homeView'), true);
+    setHeader('');
+    $('homeRoom').value = state.room;
+    show($('homeApiField'), !IS_GAS);
+    $('homeApi').value = state.api;
+    Array.prototype.forEach.call(document.querySelectorAll('.mode-card'), function (b) {
+      b.onclick = function () {
+        state.room = cleanRoom($('homeRoom').value); lsSet('room2', state.room);
+        if (!IS_GAS) {
+          var a = $('homeApi').value.trim();
+          if (a && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(a)) { uiAlert('웹앱 주소는 https://script.google.com/…/exec 형태여야 합니다.'); return; }
+          state.api = a; lsSet('api', a);
+        }
+        lsSet('mode', b.dataset.mode);
+        show($('homeView'), false);
+        start(b.dataset.mode);
+      };
+    });
+  }
+  function start(mode) { if (mode === 'camera') initCamera(); else if (mode === 'display') initDisplay(); else initHome(); }
+
+  function boot(p) {
+    params = p || {};
+    // 예전 기본값 '1'로 저장된 방 코드는 버리고 학교 기본 코드를 쓴다(v1.0.5). 직접 정한 다른 코드는 그대로 쓴다
+    var old = lsGet('room', '');
+    state.room = cleanRoom(params.room || lsGet('room2', '') || (old !== '1' ? old : ''));
+    if (params.room) lsSet('room2', state.room);
+    if (!IS_GAS) {
+      var a = params.api || BAKED.api || lsGet('api', '');
+      state.api = /^https:\/\/script\.google\.com\/.+\/exec$/.test(a) ? a : '';
+      if (params.api && state.api) lsSet('api', state.api);
+    }
+    var mode = params.mode || lsGet('mode', '') || BAKED.mode || '';
+    if (mode !== 'camera' && mode !== 'display') mode = '';
+    start(mode);
+  }
+
+  if (IS_GAS && google.script.url && google.script.url.getLocation) {
+    google.script.url.getLocation(function (loc) {
+      var p = {}, src = (loc && loc.parameter) || {};
+      Object.keys(src).forEach(function (k) { p[k] = src[k]; });
+      boot(p);
+    });
+  } else {
+    var p = {}; new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; });
+    new URLSearchParams(location.hash.replace(/^#/, '')).forEach(function (v, k) { p[k] = v; });   // 촬영 주소(#api=…&mode=camera&room=…)
+    boot(p);
+  }
+})();
+</script>
+<!-- SUPPORT-BADGES:START (shared/support-badges.html 에서 자동 삽입, 직접 수정 금지) -->
+<style>
+#sb_wrap {
+  position: fixed;
+  top: 18px;
+  right: 24px;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif;
+}
+
+#sb_wrap .sb-badge {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-align: center;
+}
+
+#sb_wrap .sb-badge:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+#sb_wrap .sb-inquiry {
+  background: #fbbf24;
+  color: #451a03;
+  border: 1px solid #f59e0b;
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.45);
+  animation: sb_pulse 2.4s ease-in-out infinite;
+}
+
+#sb_wrap .sb-inquiry:hover {
+  background: #fcd34d;
+  animation: none;
+}
+
+@keyframes sb_pulse {
+  0%, 100% { box-shadow: 0 2px 6px rgba(245, 158, 11, 0.45); }
+  50% { box-shadow: 0 2px 11px rgba(245, 158, 11, 0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sb_wrap .sb-inquiry { animation: none; }
+}
+
+@media (max-width: 720px) {
+  #sb_wrap { top: 10px; right: 10px; }
+  #sb_wrap .sb-badge { padding: 3px 8px; font-size: 10px; }
+}
+
+/* 배지가 놓이는 우측 상단 공간을 앱 상단 헤더가 비워 둔다 */
+@media (min-width: 721px) {
+  .app-header, header.top { padding-right: 125px !important; }
+}
+
+@media (max-width: 720px) {
+  .app-header, header.top { padding-right: 90px !important; }
+}
+
+@media print {
+  #sb_wrap { display: none !important; }
+}
+</style>
+<div id="sb_wrap">
+  <button type="button" class="sb-badge sb-inquiry" id="sb_inquiry">사용 문의</button>
+</div>
+<script>
+(function () {
+  // 업무지원 웹앱 /exec 주소. 메뉴로 들어온 경우에는 ?ws= 로 자동 전달되므로,
+  // 앱을 직접 열었을 때를 위한 기본값만 여기에 적는다.
+  var WS_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbzKYEmFmTINke1Dyk3NDW3TXyx1KUB6V53COk57ASJaC-EOlZj65rKV7UjhFtCBNk-f/exec';
+  var OK_URL = /^https:\/\/script\.google\.com\//;
+  var ws = '';
+  var tok = '';   // 이 메뉴의 출입증 — [사용 문의]로 업무지원을 열 때 함께 붙인다(업무지원 입구 열쇠, 2026-12-07)
+
+  function pick(url) {
+    if (typeof url === 'string' && OK_URL.test(url)) ws = url;
+  }
+
+  pick(WS_URL_DEFAULT);
+  try { pick(sessionStorage.getItem('sb_ws')); } catch (e) {}
+  try {
+    if (window.google && google.script && google.script.url && google.script.url.getLocation) {
+      google.script.url.getLocation(function (loc) {
+        var p = loc && loc.parameter && loc.parameter.ws;
+        if (p && p.join) p = p[0];
+        pick(p);
+        if (ws) { try { sessionStorage.setItem('sb_ws', ws); } catch (e) {} }
+        var t = loc && loc.parameter && loc.parameter.t;
+        if (t && t.join) t = t[0];
+        if (typeof t === 'string' && /^[a-z]+\.\d{10,16}\.[A-Za-z0-9_-]{20,80}$/.test(t)) tok = t;
+      });
+    }
+  } catch (e) {}
+
+  function custom(name) {
+    var h = window.SupportBadges;
+    return h && typeof h[name] === 'function' ? h[name] : null;
+  }
+
+  function needUrl() {
+    (window.uiAlert || window.alert)('업무지원 주소를 확인할 수 없습니다. 업무지원 메뉴에서 이 앱을 다시 열어 주세요.');
+  }
+
+  function withQuery(url, query) {
+    return url + (url.indexOf('?') < 0 ? '?' : '&') + query;
+  }
+
+  document.getElementById('sb_inquiry').addEventListener('click', function () {
+    var fn = custom('inquiry');
+    if (fn) { fn(); return; }
+    if (!ws) { needUrl(); return; }
+    var from = String(document.title || '').slice(0, 40);
+    var url = withQuery(ws, 'inquiry=1&from=' + encodeURIComponent(from) + (tok ? '&t=' + encodeURIComponent(tok) : ''));
+    var win = null;
+    try { win = window.open(url, '_blank'); } catch (e) {}
+    if (!win) {
+      try { window.top.location.href = url; } catch (e) { window.location.href = url; }
+    }
+  });
+})();
+</script>
+<!-- SUPPORT-BADGES:END -->
+</body>
+</html>
